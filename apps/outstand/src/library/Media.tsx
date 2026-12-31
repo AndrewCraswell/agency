@@ -1,38 +1,20 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { Input } from "@buildkitgg/shadcn/input"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
-import {
-  Pin,
-  Upload,
-  Folder,
-  FolderInput,
-  Images,
-  HardDrive,
-  Image,
-  Cloud,
-  Palette,
-  PenTool,
-  Search
-} from "lucide-react"
+import { Pin, Upload, Folder, FolderInput, Images, Search } from "lucide-react"
 import { useState } from "react"
 import { matchesMedia } from "../application/library"
 import { useOrganization } from "../context"
+import { cloudProvider } from "../domain/cloudMedia"
 import { canSchedule } from "../domain/identity"
 import { mediaTypes } from "../domain/media"
 import { Choice } from "../ui/Choice"
 import { EmptyState } from "../ui/EmptyState"
 import { WorkspacePicker } from "../ui/WorkspacePicker"
+import { ImportSources } from "./ImportSources"
 import { formatOf, MediaItem } from "./MediaItem"
 import { OrganizeMedia } from "./OrganizeMedia"
 import { useMediaUpload } from "./useMediaUpload"
-
-const imports = [
-  { name: "Google Drive", description: "Files and folders", Icon: HardDrive },
-  { name: "Google Photos", description: "Photos and videos", Icon: Image },
-  { name: "OneDrive", description: "Shared files", Icon: Cloud },
-  { name: "Canva", description: "Finished designs", Icon: Palette },
-  { name: "Figma", description: "Design frames", Icon: PenTool }
-]
 
 export function Media() {
   const { workspace } = useOrganization()
@@ -81,9 +63,13 @@ function MediaLibrary() {
       matchesMedia(m, q, nameOf(m.workspaceId)) &&
       (source === "All sources" ||
         (source === "Pinned" && m.pinned) ||
-        (source === "Uploaded" && m.src.startsWith("/api/media")) ||
-        (source === "Sample" && m.src.startsWith("/art")))
+        source === m.origin?.provider ||
+        (!m.origin && source === "Uploaded" && m.src.startsWith("/api/media")) ||
+        (!m.origin && source === "Sample" && m.src.startsWith("/art")))
   )
+
+  const mixed = new Set(matches.map((m) => m.workspaceId)).size > 1
+  const providers = cloudProvider.options.filter((provider) => media.some((m) => m.origin?.provider === provider))
 
   if (sort === "Name") {
     matches.sort((a, b) => a.name.localeCompare(b.name))
@@ -108,29 +94,10 @@ function MediaLibrary() {
 
   if (importing) {
     return (
-      <>
-        <div className="flex flex-wrap justify-between gap-3 text-[13px] text-muted-foreground">
-          <p>Add files to {workspace.name}’s media library.</p>
-          {uploadControl}
-        </div>
+      <ImportSources busy={busy}>
+        {uploadControl}
         {controls}
-        <div className="grid gap-[29px] pt-2">
-          {imports.map(({ name, description, Icon }) => (
-            <div key={name} className="flex items-center gap-3 py-2">
-              <span className="rounded-lg bg-secondary text-secondary-foreground p-3">
-                <Icon size={16} />
-              </span>
-              <div className="grow grid gap-1">
-                <h3>{name}</h3>
-                <small>{description}</small>
-              </div>
-              <Button disabled variant="outline" className="w-[138px] text-[13px]">
-                Not connected
-              </Button>
-            </div>
-          ))}
-        </div>
-      </>
+      </ImportSources>
     )
   }
 
@@ -163,7 +130,7 @@ function MediaLibrary() {
         </div>
         <Choice
           label="Media source"
-          options={["All sources", "Uploaded", "Sample", "Pinned"]}
+          options={["All sources", "Uploaded", "Sample", "Pinned", ...providers]}
           value={source}
           onChange={(v) => {
             openFolder("")
@@ -215,8 +182,8 @@ function MediaLibrary() {
           </Button>
         ))}
       </div>
-      <header className="flex justify-between items-center pt-3 pb-[7px] pr-14">
-        <h2>{folder || (source === "All sources" ? "All files" : source)}</h2>
+      <header className="flex flex-wrap gap-x-2 justify-between items-center pt-3 pb-[7px] xl:pr-14">
+        <h2 className="truncate">{folder || (source === "All sources" ? "All files" : source)}</h2>
         <div className="flex items-center gap-3">
           {canSchedule(account.session) && matches.length > 0 && <OrganizeMedia files={matches} />}
           <small>
@@ -228,12 +195,12 @@ function MediaLibrary() {
         key={layout}
         className={
           layout === "Grid"
-            ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-[19px] motion-safe:animate-reveal"
+            ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-[19px] motion-safe:animate-reveal"
             : "grid divide-y motion-safe:animate-reveal"
         }
       >
         {matches.map((m) => (
-          <MediaItem key={m.id} image={m} grid={layout === "Grid"} />
+          <MediaItem key={m.id} image={m} grid={layout === "Grid"} mixed={mixed} />
         ))}
       </div>
       {!media.length && (

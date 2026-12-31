@@ -1,7 +1,7 @@
 import { articleError } from "./article.ts"
 import { scheduleInstant } from "./clock.ts"
 import { isVideoSource } from "./media.ts"
-import { channels, type Workspace, type Post, type Organization } from "./model.ts"
+import { channels, postContent, type Workspace, type Post, type Organization } from "./model.ts"
 
 export function groupPosts(posts: Post[], keyOf: (post: Post) => string) {
   const groups = new Map<string, Post[]>()
@@ -427,22 +427,17 @@ export function updatePost(w: Organization, p: Post) {
     return p
   }
 
-  const changed =
-    old.body !== p.body ||
-    old.title !== p.title ||
-    old.asset !== p.asset ||
-    old.video !== p.video ||
-    JSON.stringify(old.channelMedia) !== JSON.stringify(p.channelMedia) ||
-    JSON.stringify(old.instagramCrops) !== JSON.stringify(p.instagramCrops) ||
-    JSON.stringify(old.gallery) !== JSON.stringify(p.gallery) ||
-    old.alt !== p.alt ||
-    old.workspaceId !== p.workspaceId ||
-    JSON.stringify(old.channels) !== JSON.stringify(p.channels) ||
-    Object.keys(old.variants).length !== Object.keys(p.variants).length ||
-    Object.entries(p.variants).some(([channel, text]) => old.variants[channel] !== text)
+  const before = postContent.parse(old)
+  const changed = JSON.stringify(before) !== JSON.stringify(postContent.parse(p))
 
-  if (changed) {
-    posts[i] = { ...p, history: [old.body, ...old.history].slice(0, 15), revision: old.revision + 1 }
+  if (old.workspaceId !== p.workspaceId) {
+    posts[i] = { ...p, history: [], revision: old.revision + 1 }
+  } else if (changed) {
+    posts[i] = {
+      ...p,
+      history: [{ ...before, revision: old.revision }, ...old.history].slice(0, 15),
+      revision: old.revision + 1
+    }
   } else {
     posts[i] = { ...p, revision: old.revision, history: old.history }
   }

@@ -1,6 +1,8 @@
 import { z } from "zod"
+import { cloudLibrary, cloudOrigin, validCloudReferences } from "./cloudMedia.ts"
 import { identity, choice } from "./identity.ts"
 import { isVideoSource } from "./media.ts"
+import { clientCopySchema } from "./reportCopySchema.ts"
 import { recipientList } from "./reportRecipients.ts"
 import { reportSetting } from "./reportSettings.ts"
 
@@ -35,6 +37,7 @@ export const workspaceSchema = z.object({
   name: key,
   site: label,
   templates: z.array(template).optional(),
+  cloudLibrary: cloudLibrary.optional(),
   calendarNotes: z
     .array(
       z.object({
@@ -77,11 +80,15 @@ export const stepDefinition = z.strictObject({
   name: z.string(),
   editors: z.string(),
   scope: z.enum(["All content", "Copy", "Media"]),
-  rule: z.enum(["Anyone", "Two editors", "Everyone"])
+  role: z.enum(["Admins", "Editors"]).optional(),
+  rule: z.enum(["Anyone", "Two editors", "Everyone", "At least"]),
+  count: z.number().optional(),
+  hours: z.number().optional(),
+  condition: z.enum(["Labels", "Accounts", "Channels"]).optional(),
+  matches: z.array(z.string()).optional()
 })
 
-export const postSchema = z.object({
-  id: key,
+export const postContent = z.object({
   title: key,
   workspaceId: key,
   format: postFormat,
@@ -90,10 +97,28 @@ export const postSchema = z.object({
     .array(key)
     .max(20)
     .refine((values) => new Set(values).size === values.length),
-  status: z.enum(["Draft", "In review", "Approved", "Scheduled", "Changes requested", "Published", "On hold"]),
-  date: label,
   labels: z.array(key).max(40).optional(),
   accountIds: z.array(key).max(60).optional(),
+  variants: z.record(key, copy),
+  channelMedia: z.record(key, z.array(z.object({ asset: key, alt: copy })).max(10)).optional(),
+  video: z.boolean().optional(),
+  instagramCrops: z
+    .record(
+      key,
+      z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), zoom: z.number().min(100).max(220) })
+    )
+    .optional(),
+  gallery: z.array(key).max(9).optional(),
+  asset: label,
+  alt: copy
+})
+
+const revision = z.number().int().positive()
+
+export const postSchema = postContent.extend({
+  id: key,
+  status: z.enum(["Draft", "In review", "Approved", "Scheduled", "Changes requested", "Published", "On hold"]),
+  date: label,
   clientReview: z.array(key).optional(),
   reviewScope: z.array(key).optional(),
   reviewEmails: z.array(z.email().max(254)).max(100).optional(),
@@ -110,6 +135,7 @@ export const postSchema = z.object({
   reviewBy: z.iso.datetime().optional(),
   reviewException: z.string().trim().min(1).max(250).optional(),
   skipInternalReview: z.boolean().optional(),
+  skippedSteps: z.array(z.number().int().min(0).max(5)).max(6).optional(),
   reviewMembersOnly: z.boolean().optional(),
   approvals: z
     .array(
@@ -174,21 +200,9 @@ export const postSchema = z.object({
       })
     )
     .optional(),
-  revision: z.number().int().positive(),
+  revision,
   notes: z.array(copy),
-  variants: z.record(key, copy),
-  channelMedia: z.record(key, z.array(z.object({ asset: key, alt: copy })).max(10)).optional(),
-  video: z.boolean().optional(),
-  instagramCrops: z
-    .record(
-      key,
-      z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), zoom: z.number().min(100).max(220) })
-    )
-    .optional(),
-  gallery: z.array(key).max(9).optional(),
-  asset: label,
-  alt: copy,
-  history: z.array(copy)
+  history: z.array(postContent.extend({ revision })).max(15)
 })
 
 const count = z.number().int().nonnegative()
@@ -210,17 +224,53 @@ const deliverySnapshot = z
 
 export type DeliverySnapshot = z.infer<typeof deliverySnapshot>
 
+const measurements = z.array(
+  z.object({
+    id: key,
+    workspaceId: key,
+    post: key,
+    channel: key,
+    dailyReach: z.record(label, z.number().int().nonnegative()).optional(),
+    lifetimeReach: count.optional(),
+    impressions: count.optional(),
+    observedAt: z.iso.datetime().optional(),
+    importedAt: z.iso.datetime().optional(),
+    source: z.enum(["sample", "file", "account", "boost"]).optional(),
+    // null confirms an organic-only result. An absent field means no breakdown was reported.
+    boost: z
+      .object({
+        clicks: count.optional(),
+        dailyReach: z.record(z.iso.date(), count),
+        spendUsd: z.number().nonnegative()
+      })
+      .nullish(),
+    reach: z.number(),
+    engagements: z.number(),
+    clicks: z.number(),
+    followers: z.number()
+  })
+)
+
 const monthlyResults = z.object({
   reach: count,
   engagements: count,
   clicks: count,
   followers: count,
+  paid: z
+    .object({
+      reach: count,
+      spendUsd: z.number().nonnegative(),
+      clicks: count.optional(),
+      organicReach: count.optional()
+    })
+    .optional(),
   dailyReach: z.array(count.nullable()).min(28).max(31)
 })
 
 const reportSnapshot = monthlyResults.extend({
   topPosts: z.array(z.object({ title: key, format: key, asset: label, reach: count })).max(4),
   previous: monthlyResults.optional(),
+  priorPeriod: label.optional(),
   capturedAt: z.iso.datetime().optional(),
   delivery: deliverySnapshot.optional(),
   channels: z
@@ -305,6 +355,15 @@ export const organizationSchema = z.object({
       sentAt: z.iso.date().optional(),
       delivery: z.iso.date().optional(),
       snapshot: reportSnapshot.optional(),
+      clientCopy: clientCopySchema.optional(),
+      clientChart: z
+        .object({
+          dailyReach: monthlyResults.shape.dailyReach,
+          prior: monthlyResults.shape.dailyReach.optional(),
+          priorPeriod: label.optional(),
+          topPosts: reportSnapshot.shape.topPosts.optional()
+        })
+        .optional(),
       sections: z.array(key)
     })
   ),
@@ -314,6 +373,7 @@ export const organizationSchema = z.object({
       workspaceId: key,
       name: key,
       src: z.string().regex(/^\/(?:art|api\/(?:guest\/)?media)\/[\w.-]+$/),
+      origin: cloudOrigin.optional(),
       alt: copy,
       folder: label.optional(),
       tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
@@ -331,26 +391,8 @@ export const organizationSchema = z.object({
       inbox: z.enum(["Replies and DMs", "Comments", "Not available"]).optional()
     })
   ),
-  metrics: z.array(
-    z.object({
-      id: key,
-      workspaceId: key,
-      post: key,
-      channel: key,
-      dailyReach: z.record(label, z.number().int().nonnegative()).optional(),
-      lifetimeReach: count.optional(),
-      impressions: count.optional(),
-      observedAt: z.iso.datetime().optional(),
-      importedAt: z.iso.datetime().optional(),
-      source: z.enum(["sample", "file", "account"]).optional(),
-      // null confirms an organic-only result. An absent field means no breakdown was reported.
-      boost: z.object({ dailyReach: z.record(z.iso.date(), count), spendUsd: z.number().nonnegative() }).nullish(),
-      reach: z.number(),
-      engagements: z.number(),
-      clicks: z.number(),
-      followers: z.number()
-    })
-  ),
+  metrics: measurements,
+  paidMetrics: measurements.optional(),
   alerts: z.array(
     z.object({
       id: key,
@@ -391,7 +433,7 @@ export function hasValidReferences(w: Organization) {
   const sources = new Map(w.media.map((m) => [m.id, m.src]))
   const posts = new Map(w.posts.map((p) => [p.id, p.workspaceId]))
 
-  if (w.selected && !workspaces.has(w.selected)) {
+  if ((w.selected && !workspaces.has(w.selected)) || !validCloudReferences(w)) {
     return false
   }
 
@@ -429,23 +471,26 @@ export function hasValidReferences(w: Organization) {
         )
     ) &&
     w.workspaces.every((c) => (!c.cover || images.get(c.cover) === c.id) && (!c.logo || images.get(c.logo) === c.id)) &&
-    w.posts.every(
-      (p) =>
-        (!p.asset || images.get(p.asset) === p.workspaceId) &&
-        (!p.variants.videoSrc ||
-          (isVideoSource(p.variants.videoSrc) &&
-            (p.variants.videoSrc.startsWith("/art/") || sources.get(p.asset) === p.variants.videoSrc))) &&
-        Object.entries(p.channelMedia ?? {}).every(
-          ([channel, photos]) =>
-            p.channels.includes(channel) &&
-            new Set(photos.map((image) => image.asset)).size === photos.length &&
-            photos.every((image) => images.get(image.asset) === p.workspaceId)
-        ) &&
-        Object.keys(p.instagramCrops ?? {}).every((id) => images.get(id) === p.workspaceId) &&
-        (!p.gallery?.length ||
-          (!!p.asset &&
-            new Set([p.asset, ...p.gallery]).size === p.gallery.length + 1 &&
-            p.gallery.every((id) => images.get(id) === p.workspaceId)))
+    w.posts.every((post) =>
+      [post, ...post.history].every(
+        (p) =>
+          p.workspaceId === post.workspaceId &&
+          (!p.asset || images.get(p.asset) === p.workspaceId) &&
+          (!p.variants.videoSrc ||
+            (isVideoSource(p.variants.videoSrc) &&
+              (p.variants.videoSrc.startsWith("/art/") || sources.get(p.asset) === p.variants.videoSrc))) &&
+          Object.entries(p.channelMedia ?? {}).every(
+            ([channel, photos]) =>
+              p.channels.includes(channel) &&
+              new Set(photos.map((image) => image.asset)).size === photos.length &&
+              photos.every((image) => images.get(image.asset) === p.workspaceId)
+          ) &&
+          Object.keys(p.instagramCrops ?? {}).every((id) => images.get(id) === p.workspaceId) &&
+          (!p.gallery?.length ||
+            (!!p.asset &&
+              new Set([p.asset, ...p.gallery]).size === p.gallery.length + 1 &&
+              p.gallery.every((id) => images.get(id) === p.workspaceId)))
+      )
     ) &&
     w.reports.every(
       (report) =>

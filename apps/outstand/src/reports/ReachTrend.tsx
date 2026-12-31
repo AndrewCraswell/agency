@@ -5,12 +5,13 @@ import { Line, LineChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { count } from "./performance"
 
 type ReachTrendProps = {
+  traffic?: string
   days: { label: string; reach: number | null | undefined; prior?: number | null }[]
   period: string
   prior?: string
 }
 
-export function ReachTrend({ days, period, prior }: ReachTrendProps) {
+export function ReachTrend({ days, period, prior, traffic = "All" }: ReachTrendProps) {
   const peak = Math.max(1, ...days.map((d) => Math.max(d.reach ?? 0, d.prior ?? 0)))
   const step = 10 ** Math.floor(Math.log10(peak))
   const ceiling = Math.ceil(peak / step) * step
@@ -23,7 +24,7 @@ export function ReachTrend({ days, period, prior }: ReachTrendProps) {
     <Card className="pt-5 pb-4">
       <CardContent className="space-y-6 px-5">
         <div className="flex items-center justify-between">
-          <h2>Daily reach</h2>
+          <h2>{traffic === "All" ? "Daily reach" : traffic + " reach by day"}</h2>
           <div className="flex gap-8 min-[1281px]:mr-28">
             <Badge variant="secondary" className="h-6">
               {before ? period.split(" ")[0] : period}
@@ -45,7 +46,15 @@ export function ReachTrend({ days, period, prior }: ReachTrendProps) {
           >
             <LineChart data={days} margin={{ top: 8, right: 33, bottom: 12, left: 9 }}>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={12} interval={interval - 1} />
+              <XAxis
+                dataKey="label"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={12}
+                ticks={days.flatMap((day, index) => (index % interval === 0 ? [day.label] : []))}
+                interval="preserveStartEnd"
+                minTickGap={12}
+              />
               <YAxis
                 domain={[0, ceiling]}
                 ticks={ticks}

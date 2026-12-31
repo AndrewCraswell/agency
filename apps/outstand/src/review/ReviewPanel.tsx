@@ -8,7 +8,7 @@ import { useState } from "react"
 import { ChannelMark } from "../compose/ChannelMark"
 import { useOrganization } from "../context"
 import { reviewChannels, reviewDeadlineError, suggestedReviewChannels, threshold } from "../domain/approval"
-import { readSteps } from "../domain/approvalSteps"
+import { applicableSteps, readSteps } from "../domain/approvalSteps"
 import { workspaceZone, scheduleInstant } from "../domain/clock"
 import { zoneName } from "../domain/dates"
 import { canManage } from "../domain/identity"
@@ -22,10 +22,12 @@ import { reviewChannel } from "./reviewState"
 export function ReviewPanel({ parent }: { parent: string }) {
   const { correction, account, id, draft, save, go, data, now } = useOrganization()
   const workflow = data.preferences[draft.workspaceId + "Approval workflow"] ?? "In order"
-  const stages = readSteps(data.preferences[draft.workspaceId + "approvalSteps"])
+  const stages = applicableSteps(data, draft)
+  const configured = readSteps(data.preferences[draft.workspaceId + "approvalSteps"]).length > 0
+  const [skipped, setSkipped] = useState<number[]>([])
 
-  const order =
-    stages.length && workflow === "In order" ? stages.map((s) => s.name).join(" → ") : "An editor checks every version."
+  const fallback = configured ? "No internal steps apply to this post." : "An editor checks every version."
+  const order = stages.length && workflow === "In order" ? stages.map((s) => s.step.name).join(" → ") : fallback
 
   const disabled = workflow === "Off"
   const required = threshold(data, draft.workspaceId)
@@ -37,7 +39,7 @@ export function ReviewPanel({ parent }: { parent: string }) {
   const [reason, setReason] = useState("")
   const [membersOnly, setMembersOnly] = useState(!!draft.reviewMembersOnly)
   const omitted = mandatory.filter((channel) => !scope.includes(channel))
-  const override = skipInternal || !!omitted.length
+  const override = skipInternal || !!skipped.length || !!omitted.length
 
   const zone = workspaceZone(data.preferences, draft.workspaceId)
 
@@ -70,7 +72,8 @@ export function ReviewPanel({ parent }: { parent: string }) {
   const auto = schedule && upcoming
   const manual = upcoming ? "Scheduling is off for this post." : "Choose a future time to schedule this post."
   const due = deadline ? scheduleInstant(deadline, zone) : undefined
-  const noReview = disabled || (skipInternal && !scope.length)
+  const bypass = skipInternal || (configured && stages.every(({ index }) => skipped.includes(index)))
+  const noReview = disabled || (bypass && !scope.length)
   const error = !noReview && deadline ? reviewDeadlineError(due, now.getTime(), auto ? publication : undefined) : ""
   const direct = workflow === "One step" && !!scope.length
 
@@ -111,13 +114,29 @@ export function ReviewPanel({ parent }: { parent: string }) {
                     <h3>{skipInternal ? "Skip internal review" : "Internal review"}</h3>
                     <small>{skipInternal ? "Internal reviewers won’t need to approve this post." : order}</small>
                   </div>
-                  {admin && workflow === "In order" && (
+                  {admin && workflow === "In order" && (!configured || stages.length === 1) && (
                     <Label className="text-[13px]">
                       <Checkbox checked={skipInternal} onCheckedChange={setSkipInternal} />
                       Skip this step
                     </Label>
                   )}
                 </div>
+              )}
+              {admin && workflow === "In order" && stages.length > 1 && (
+                <details className="w-full sm:pl-[52px]">
+                  <summary className="cursor-pointer text-sm font-medium text-primary">Skip individual steps</summary>
+                  {stages.map(({ step, index }) => (
+                    <Label key={index} className="mt-3">
+                      <Checkbox
+                        checked={skipped.includes(index)}
+                        onCheckedChange={(checked) =>
+                          setSkipped(checked ? [...skipped, index] : skipped.filter((item) => item !== index))
+                        }
+                      />
+                      Skip {step.name}
+                    </Label>
+                  ))}
+                </details>
               )}
               <div className="flex gap-3 items-center">
                 <Badge variant="secondary" className="rounded-lg size-10 [&>svg]:size-4">
@@ -260,6 +279,7 @@ export function ReviewPanel({ parent }: { parent: string }) {
                   reviewBy: noReview || !due ? undefined : new Date(due).toISOString(),
                   reviewException: override ? reason.trim() : undefined,
                   skipInternalReview: skipInternal || undefined,
+                  skippedSteps: skipped.length ? skipped : undefined,
                   reviewMembersOnly: membersOnly && scope.length ? true : undefined,
                   scheduleAfterApproval: auto
                 },

@@ -45,7 +45,7 @@ export function DestinationList({ options, ids, choose, busy, locations }: Desti
         {items.map((o) => (
           <Label
             key={o.id}
-            className="flex min-h-14 cursor-pointer gap-3 px-3 py-2.5 has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-ring has-disabled:cursor-default motion-safe:transition-colors data-[selected=true]:bg-secondary hover:bg-accent"
+            className="flex min-h-[58px] cursor-pointer gap-3 px-3 py-2.5 has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-ring has-disabled:cursor-default motion-safe:transition-colors data-[selected=true]:bg-secondary hover:bg-accent"
             data-selected={ids.includes(o.id)}
           >
             <Checkbox
@@ -57,7 +57,7 @@ export function DestinationList({ options, ids, choose, busy, locations }: Desti
               <Icon className="size-4" aria-hidden />
             </span>
             <span className="grid grow min-w-0 gap-0.5 wrap-anywhere">
-              <span className="font-semibold">{o.name}</span>
+              <span className="text-[13px] font-semibold">{o.name}</span>
               {o.detail && <span className="text-xs text-muted-foreground font-normal">{o.detail}</span>}
             </span>
             {o.connected && (

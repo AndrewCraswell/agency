@@ -1,7 +1,11 @@
+import { Dialog, DialogContent, DialogTitle } from "@buildkitgg/shadcn/dialog"
 import { useState } from "react"
 import { useOrganization } from "../context"
-import { monthLabel, dailyReach, totals, previousMonthLabel } from "../domain/reports"
-import { topPosts } from "../domain/reportSnapshot"
+import { clientCopy } from "../domain/clientCopy"
+import { monthLabel, previousMonthLabel } from "../domain/reports"
+import { captureResults } from "../domain/reportSnapshot"
+import { ClientReport } from "../reports/ClientReport"
+import { DownloadReport } from "../reports/DownloadReport"
 import { calendarDays } from "../reports/performance"
 import { PerformanceTotals } from "../reports/PerformanceTotals"
 import { PeriodPicker } from "../reports/PeriodPicker"
@@ -20,7 +24,7 @@ export function ClientResults({ workspaceId: requestedWorkspace, reportId }: Cli
   const reviewer = account.session?.access === "Reviewer"
 
   const reports = queries.reports
-    .filter((r) => r.workspaceId === workspaceId && r.sentAt && r.snapshot)
+    .filter((r) => r.workspaceId === workspaceId && r.sentAt && (reviewer ? r.clientCopy : r.snapshot))
     .toSorted((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""))
 
   const months = reviewer
@@ -31,43 +35,64 @@ export function ClientResults({ workspaceId: requestedWorkspace, reportId }: Cli
   const [selected, choose] = useState("")
   const previewId = account.demo ? data.preferences["resultsReport-" + workspaceId] : undefined
   const focused = reports.find((r) => r.id === (reportId ?? previewId))
-  const period = selected || focused?.period || reports[0]?.period || months[0]
+  const period = options.includes(selected) ? selected : focused?.period || reports[0]?.period || months[0]
   const [expanded, toggle] = useState(false)
 
   if (!period) {
-    return <p>No reports have been shared yet.</p>
+    return <output className="p-10">No reports have been shared yet.</output>
   }
 
   const report =
-    reports.find((r) => r.period === period) ??
-    queries.reports.find((r) => r.workspaceId === workspaceId && r.period === period)
+    (focused?.period === period ? focused : reports.find((r) => r.period === period)) ??
+    (reviewer ? undefined : queries.reports.find((r) => r.workspaceId === workspaceId && r.period === period))
 
-  const snapshot = report?.sentAt ? report.snapshot : undefined
+  const chart = report?.clientChart
+
+  const snapshot = reviewer
+    ? undefined
+    : (report?.snapshot ?? captureResults(data, workspaceId, period, now.toISOString()))
+
+  const copy = report?.clientCopy ?? (report && !reviewer ? clientCopy(data, { ...report, snapshot }) : undefined)
   const month = period.split(" ")[0]
-  const prior = previousMonthLabel(period)
-  const published = queries.posts.filter((p) => p.workspaceId === workspaceId && p.status === "Published" && p.date)
-  const posts = published.filter((p) => monthLabel(new Date(p.date)) === period)
-  const ids = new Set(posts.map((p) => p.id))
-  const priorIds = new Set(published.filter((p) => monthLabel(new Date(p.date)) === prior).map((p) => p.id))
-  const measurements = queries.results(workspaceId)
-  const rows = measurements.filter((m) => ids.has(m.post))
-  const previous = snapshot ? [] : measurements.filter((m) => priorIds.has(m.post))
-  const metrics = snapshot ?? totals(rows)
-  const before = snapshot?.previous ?? (previous.length ? totals(previous) : undefined)
-  const top = snapshot?.topPosts ?? topPosts(posts, rows)
-  const currentReach = snapshot?.dailyReach ?? dailyReach(rows, period)
-  const priorReach = snapshot?.previous?.dailyReach ?? (previous.length ? dailyReach(previous, prior) : [])
+  const prior = chart?.priorPeriod ?? snapshot?.priorPeriod ?? previousMonthLabel(period)
+  const compare = !copy || copy.metrics.some((metric) => metric.detail)
+
+  const formatted = report?.clientCopy?.metrics.map(({ label, value, detail }) => ({
+    label,
+    formatted: value,
+    detail,
+    value: undefined
+  }))
+
+  const live = measures.filter((key) => !copy || copy.metrics.some((metric) => metric.label === labels[key]))
+
+  const totalsForPeriod =
+    formatted ??
+    live.map((key) => ({
+      label: labels[key],
+      value: snapshot?.[key],
+      previous: compare ? snapshot?.previous?.[key] : undefined
+    }))
+
+  const top = chart?.topPosts ?? snapshot?.topPosts ?? []
+  const currentReach = chart?.dailyReach ?? snapshot?.dailyReach
+  const priorReach = chart?.prior ?? snapshot?.previous?.dailyReach
+  const showReach = live.includes("reach")
+
+  const showTop =
+    top.length > 0 && (reviewer || !copy || copy.groups.some((group) => group.title === "Best posts by reach"))
 
   const lead = top[0] ? top[0].title + " reached the most people." : "Results for " + period
-  const headline = snapshot && report ? report.title : lead
-
-  const insight = snapshot && report ? report.body : "Reach can include the same person across channels."
+  const headline = copy?.title ?? lead
+  const insight = copy?.body ?? "Reach can include the same person across channels."
 
   return (
-    <div className="mx-auto max-w-[1226px] p-10">
-      <header className="flex items-start justify-between mb-[50px]">
+    <div className="mx-auto max-w-[1226px] p-10 max-lg:p-6 max-sm:p-4">
+      <header className="flex items-start flex-wrap gap-2 justify-between mb-[50px] max-lg:mb-6">
         <div>
-          <h1 className="text-[29px] font-bold leading-10">{month} results</h1>
+          <h1 aria-live="polite" className="text-[29px] font-bold leading-10">
+            {month} results
+          </h1>
           <small className="block mt-1 text-[15px] leading-5">{nameOf(workspaceId)}</small>
         </div>
         <div className="w-[352px] max-w-full mt-1.5">
@@ -82,58 +107,54 @@ export function ClientResults({ workspaceId: requestedWorkspace, reportId }: Cli
           />
         </div>
       </header>
-      {!snapshot && !rows.length ? (
-        <p>No measurements for posts published in {period}.</p>
+      {!copy && !snapshot ? (
+        <output>No measurements for posts published in {period}.</output>
       ) : (
-        <div className="space-y-11">
-          <PerformanceTotals
-            period={period}
-            prior={prior}
-            measures={measures.map((key) => ({ label: labels[key], value: metrics[key], previous: before?.[key] }))}
-          />
-          <div className="grid grid-cols-[minmax(0,1.91fr)_1fr] gap-9">
-            <ReachTrend days={calendarDays(currentReach, period, priorReach)} period={period} prior={prior} />
-            <TopPosts posts={top.map((post) => ({ ...post, workspaceId }))} />
-          </div>
-          <ResultsBanner
-            label={month + " results"}
-            headline={headline}
-            insight={insight}
-            action={
-              report && {
-                label: expanded ? "Close report" : "Read " + month + "’s report",
-                onClick: () => toggle(!expanded),
-                expanded
+        <div key={period} className="space-y-11 max-lg:space-y-6 motion-safe:animate-reveal">
+          {totalsForPeriod.length > 0 && (
+            <div className="max-sm:[&>div]:grid-cols-2 max-sm:[&>div]:gap-y-4 max-sm:[&>div]:divide-x-0">
+              <PerformanceTotals
+                period={period}
+                prior={prior.split(" ")[1] === period.split(" ")[1] ? prior.split(" ")[0] : prior}
+                measures={totalsForPeriod}
+              />
+            </div>
+          )}
+          {showReach && currentReach && (
+            <div className={showTop ? "grid lg:grid-cols-[minmax(0,1.91fr)_minmax(0,1fr)] lg:gap-9" : undefined}>
+              <ReachTrend
+                days={calendarDays(currentReach, period, compare ? priorReach : [])}
+                period={period}
+                prior={compare ? prior : undefined}
+              />
+              {showTop && <TopPosts posts={top.map((post) => ({ ...post, workspaceId }))} />}
+            </div>
+          )}
+          <div className="max-md:[&>div>div]:flex-wrap max-md:[&>div>div]:gap-2 max-md:[&_button]:w-full wrap-anywhere">
+            <ResultsBanner
+              label={month + " results"}
+              headline={headline}
+              insight={insight}
+              action={
+                copy && {
+                  label: "Read " + month + "’s report",
+                  onClick: () => toggle(true),
+                  expanded
+                }
               }
-            }
-          >
-            {expanded && report && (
-              <section className="border-t pt-4">
-                <h2>
-                  {nameOf(workspaceId)} / {report.period}
-                </h2>
-                {!snapshot && (
-                  <>
-                    <h3>{report.title}</h3>
-                    <p className="whitespace-pre-wrap">{report.body}</p>
-                  </>
-                )}
-                <div className="grid gap-3 mt-4">
-                  {measures.map((key) => (
-                    <div key={key} className="grid grid-cols-3">
-                      <b>{labels[key]}</b>
-                      <span>
-                        {period} — {metrics[key].toLocaleString()}
-                      </span>
-                      <span>
-                        {prior} — {before?.[key].toLocaleString() ?? "No data"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-          </ResultsBanner>
+            />
+          </div>
+          {copy && (
+            <Dialog open={expanded} onOpenChange={toggle}>
+              <DialogContent className="sm:max-w-[min(94vw,960px)] max-h-[90svh] overflow-y-auto bg-muted p-3 sm:p-6">
+                <header className="flex flex-wrap gap-2 items-center pr-10">
+                  <DialogTitle className="grow">{copy.period} report</DialogTitle>
+                  <DownloadReport copy={copy} />
+                </header>
+                <ClientReport copy={copy} />
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       )}
     </div>

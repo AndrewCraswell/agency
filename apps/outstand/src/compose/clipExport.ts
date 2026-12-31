@@ -6,6 +6,14 @@ export type MediaEdits = {
   overlay: string
   color: string
   width: number
+  rotation?: number
+  mirror?: boolean
+  positionX?: number
+  positionY?: number
+  contrast?: number
+  saturation?: number
+  overlaySize?: number
+  overlayY?: number
 }
 
 export type ClipEdits = MediaEdits & {
@@ -13,10 +21,26 @@ export type ClipEdits = MediaEdits & {
   muted: boolean
 }
 
+const presets = new Map([
+  ["Mono", "grayscale(1)"],
+  ["Warm", "sepia(.4)"],
+  ["Cool", "sepia(.2) hue-rotate(155deg)"],
+  ["Vivid", "saturate(1.35) contrast(1.12)"],
+  ["Soft", "contrast(.88) saturate(.8) brightness(1.08)"]
+])
+
+export const colorFilters = ["Original", ...presets.keys()]
+
 export function clipStyle(settings: MediaEdits) {
-  const mono = settings.filter === "Mono" ? "grayscale(1)" : ""
-  const warmth = settings.filter === "Warm" ? "sepia(.4)" : ""
-  const filter = "brightness(" + settings.brightness + "%) " + mono + warmth
+  const filter = [
+    "brightness(" + settings.brightness + "%)",
+    "contrast(" + (settings.contrast ?? 100) + "%)",
+    "saturate(" + (settings.saturation ?? 100) + "%)",
+    presets.get(settings.filter)
+  ]
+    .filter(Boolean)
+    .join(" ")
+
   const [w, h] = settings.ratio.split(" ")[0].split(":").map(Number)
   const height = Math.round((settings.width * h) / w)
 
@@ -34,17 +58,20 @@ function download(blob: Blob, name: string) {
 export function drawOverlay(ctx: CanvasRenderingContext2D, settings: MediaEdits) {
   const { width, height } = ctx.canvas
   ctx.save()
-  ctx.font = "bold " + width / 14 + "px sans-serif"
+  ctx.font = "bold " + (width / 14) * ((settings.overlaySize ?? 100) / 100) + "px sans-serif"
   ctx.textAlign = "center"
   ctx.fillStyle = settings.color
   ctx.shadowColor = "black"
   ctx.shadowBlur = 6
-  ctx.fillText(settings.overlay, width / 2, height * 0.85, width * 0.9)
+  ctx.fillText(settings.overlay, width / 2, height * ((settings.overlayY ?? 85) / 100), width * 0.9)
   ctx.restore()
 }
 
-export function frame(video: HTMLVideoElement | HTMLImageElement, settings: MediaEdits) {
-  const canvas = document.createElement("canvas")
+export function frame(
+  video: HTMLVideoElement | HTMLImageElement,
+  settings: MediaEdits,
+  canvas = document.createElement("canvas")
+) {
   const { filter, height, width } = clipStyle(settings)
   canvas.width = width
   canvas.height = height
@@ -56,19 +83,29 @@ export function frame(video: HTMLVideoElement | HTMLImageElement, settings: Medi
 
   const naturalWidth = video instanceof HTMLImageElement ? video.naturalWidth : video.videoWidth
   const naturalHeight = video instanceof HTMLImageElement ? video.naturalHeight : video.videoHeight
-  const scale = (Math.max(width / naturalWidth, height / naturalHeight) * settings.zoom) / 100
+  const rotation = settings.rotation ?? 0
+  const sideways = rotation % 180 !== 0
+  const fitWidth = sideways ? naturalHeight : naturalWidth
+  const fitHeight = sideways ? naturalWidth : naturalHeight
+  const scale = (Math.max(width / fitWidth, height / fitHeight) * settings.zoom) / 100
 
-  const w = naturalWidth * scale,
-    h = naturalHeight * scale
+  const w = naturalWidth * scale
+  const h = naturalHeight * scale
+  const x = (width - fitWidth * scale) * ((settings.positionX ?? 50) / 100 - 0.5)
+  const y = (height - fitHeight * scale) * ((settings.positionY ?? 50) / 100 - 0.5)
 
   function paint() {
     if (!ctx) {
       return
     }
 
+    ctx.save()
+    ctx.translate(width / 2 + x, height / 2 + y)
+    ctx.scale(settings.mirror ? -1 : 1, 1)
+    ctx.rotate((rotation * Math.PI) / 180)
     ctx.filter = filter
-    ctx.drawImage(video, (width - w) / 2, (height - h) / 2, w, h)
-    ctx.filter = "none"
+    ctx.drawImage(video, -w / 2, -h / 2, w, h)
+    ctx.restore()
     drawOverlay(ctx, settings)
   }
 

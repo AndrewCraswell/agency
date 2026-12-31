@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { inQueue } from "../src/application/reviewQueue.ts"
 import { weeklyProgress } from "../src/domain/goals.ts"
+import { postContent } from "../src/domain/model.ts"
 import { createPost } from "../src/domain/posts.ts"
 
 const origin = "http://127.0.0.1:4137"
@@ -154,7 +155,7 @@ await test("a draft edit checks permissions, media ownership and stale state and
   const current = await (await request("/api/organization")).json()
   assert.equal(current.document.posts[0].body, "9 AM")
   assert.equal(current.document.posts[0].title, draft.title)
-  assert.deepEqual(current.document.posts[0].history, ["8 AM"])
+  assert.deepEqual(current.document.posts[0].history, [{ ...postContent.parse(draft), revision: 1 }])
 })
 
 await test("workspace collection pages and detail routes agree with the desktop projection", async () => {

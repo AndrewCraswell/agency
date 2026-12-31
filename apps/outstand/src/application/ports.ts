@@ -23,6 +23,7 @@ export interface OrganizationStore extends ReviewStore {
 }
 
 export interface OrganizationResources {
+  roleEmails(workspaceId: string, role: "Admins" | "Editors"): Promise<string[]>
   canUseMedia(document: Organization): Promise<boolean>
   accounts(workspaceId: string): Promise<Organization["accounts"]>
 }

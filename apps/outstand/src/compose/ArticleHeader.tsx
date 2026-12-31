@@ -27,7 +27,7 @@ export function ArticleHeader({ outline, toggleOutline }: ArticleHeaderProps) {
     } else if (approved || direct) {
       edit(draft, "04.05")
     } else if (approvable) {
-      const next = approveInternally(data, draft, new Date(), account.email)
+      const next = approveInternally(data, draft, new Date(), account.email, account.session)
       void save(next, next.status === "In review" || next.clientReview?.length ? "07.02" : "04.05")
     } else if (contributor) {
       void save({ ...draft, status: "In review" }, afterSubmission)
@@ -104,7 +104,7 @@ export function ArticleHeader({ outline, toggleOutline }: ArticleHeaderProps) {
       </Button>
       <Button
         className="min-[1281px]:w-48 text-[13px]"
-        disabled={!!reviewError(draft) || (approvable && !canVote(draft, account.email))}
+        disabled={!!reviewError(draft) || (approvable && !canVote(draft, account.email, account.session))}
         onClick={primary}
       >
         {approved ? approvedAction : next}

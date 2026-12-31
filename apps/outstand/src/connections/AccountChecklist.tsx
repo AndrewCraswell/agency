@@ -2,7 +2,7 @@ import { Badge } from "@buildkitgg/shadcn/badge"
 import { Button } from "@buildkitgg/shadcn/button"
 import { Card } from "@buildkitgg/shadcn/card"
 import { RefreshCw } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Initials } from "../ui/Face"
 import { ConnectionPage } from "./ConnectionPage"
 import { PlatformIcon } from "./PlatformIcon"
@@ -36,10 +36,29 @@ export function AccountChecklist({
   )
 
   const [paused, setPaused] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState("")
+  const heading = useRef<HTMLHeadingElement>(null)
+  const checklist = useRef<HTMLUListElement>(null)
+  const initiated = useRef("")
   const [waiting, setWaiting] = useState<string[]>(connecting ? [connecting] : [])
   const count = rows.filter((row) => row.connected).length
   const complete = count > 0 && count === rows.length
   const later = paused && !complete
+  useEffect(() => {
+    if (!initiated.current || !rows.some((row) => row.platform === initiated.current && row.connected)) {
+      return
+    }
+
+    initiated.current = ""
+
+    if (document.activeElement !== document.body && !checklist.current?.contains(document.activeElement)) {
+      return
+    }
+
+    const next = checklist.current?.querySelector("button")
+    const target = next ?? heading.current
+    target?.focus()
+  }, [rows])
   const noun = rows.length === 1 ? "account" : "accounts"
   const agency = !organizationName || workspaceName === organizationName ? "Your team" : organizationName
 
@@ -75,6 +94,8 @@ export function AccountChecklist({
     <ConnectionPage workspaceName={workspaceName} preview={preview || simulation}>
       <div className="grid gap-2 sm:gap-2.5">
         <h1
+          ref={heading}
+          tabIndex={-1}
           className="text-[22px] leading-[29px] sm:text-[29px] sm:leading-[39px] tracking-[-0.025em]"
           aria-live="polite"
         >
@@ -113,7 +134,7 @@ export function AccountChecklist({
           </output>
         </div>
         <Card className="gap-0 rounded-xl py-0 shadow-xs">
-          <ul className="divide-y">
+          <ul className="divide-y" ref={checklist}>
             {rows.map(({ platform, name, connected, url }) => {
               const pending = waiting.includes(platform) && !connected
               let detail = accountType(platform)
@@ -133,6 +154,11 @@ export function AccountChecklist({
                   <div className="grid min-w-0 grow gap-0.5">
                     <h3 className="text-[13px] sm:text-sm font-medium leading-[18px]">{platform}</h3>
                     <span className="text-xs text-muted-foreground">{detail}</span>
+                    {unconfirmed === platform && !refreshing && !connected && !later && (
+                      <p className="text-xs text-destructive" role="alert">
+                        Couldn’t confirm the connection. Try again.
+                      </p>
+                    )}
                   </div>
                   {connected && (
                     <Badge variant="outline" className="rounded-full motion-safe:animate-reveal">
@@ -149,8 +175,11 @@ export function AccountChecklist({
                       waiting={pending}
                       preview={preview}
                       simulation={simulation}
-                      onStart={() => {
+                      onStart={(failed) => {
+                        initiated.current = platform
+
                         if (simulation) {
+                          setUnconfirmed(failed ? platform : "")
                           onRefresh?.()
                         } else if (preview) {
                           setSimulated([...simulated, platform])
@@ -198,7 +227,13 @@ export function AccountChecklist({
                 size="sm"
                 className="grow max-sm:h-11 px-3 text-[13px]"
                 variant={later ? "default" : "outline"}
-                onClick={() => setPaused(!paused)}
+                onClick={() => {
+                  if (later) {
+                    requestAnimationFrame(() => checklist.current?.querySelector("button")?.focus())
+                  }
+
+                  setPaused(!paused)
+                }}
               >
                 {later ? "Resume" : "Done for now"}
               </Button>

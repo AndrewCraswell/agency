@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { privateLink } from "../src/adapters/server/privateLink.server.ts"
 import { addSampleReport } from "../src/adapters/server/sampleReport.server.ts"
-import { recurringDrafts, duePeriod, deliverySchedules } from "../src/application/reportRecurrence.ts"
+import { recurringDrafts, duePeriod, deliverySchedules, nextDelivery } from "../src/application/reportRecurrence.ts"
 import { clientCopy } from "../src/domain/clientCopy.ts"
 import { emptyOrganization, organizationSchema, hasValidReferences } from "../src/domain/model.ts"
 import { newWorkspace, createPost } from "../src/domain/posts.ts"
@@ -107,4 +107,15 @@ await test("a local uploaded video must belong to the post's client and match it
   w.workspaces.push(newWorkspace("Other"))
   video.workspaceId = w.workspaces[1].id
   assert.equal(hasValidReferences(w), false)
+})
+
+await test("monthly reports can run on the fifth or fifteenth at 9 Pacific, including winter time", () => {
+  const fifth = "5th at 9 AM Pacific"
+  const fifteenth = "15th at 9 AM Pacific"
+  const today = new Date("2031-01-05T16:59:00Z")
+  assert.equal(duePeriod(today, fifth), undefined)
+  assert.equal(nextDelivery(today, fifth, "November 2030"), "Jan 5, 2031")
+  assert.equal(duePeriod(new Date(+today + 60000), fifth), "December 2030")
+  assert.equal(duePeriod(new Date("2031-07-15T16:00:00Z"), fifteenth), "June 2031")
+  assert.equal(nextDelivery(today, fifth, "December 2030"), "Feb 5, 2031")
 })

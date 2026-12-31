@@ -2,8 +2,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@buildkitgg/s
 import { Progress } from "@buildkitgg/shadcn/progress"
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import { comparison, dailyReach, previousMonthLabel, totals } from "../domain/reports"
-import { enabled, reportPosts, sectionsFor, reportSetting, measureLabel, measures } from "../domain/reportSettings"
-import { reportDelivery } from "../domain/reportSnapshot"
+import { enabled, sectionsFor, reportSetting, measureLabel, measures } from "../domain/reportSettings"
+import { measurementPeriod, reportDelivery } from "../domain/reportSnapshot"
 import { ReportPosts, useReportPosts } from "./ReportPosts"
 import { useReportContext } from "./useReportContext"
 
@@ -18,12 +18,26 @@ function useMonth() {
   } = useReportContext()
 
   const month = report.period.split(" ")[0]
-  const previousPeriod = previousMonthLabel(report.period)
-  const previousMonth = previousPeriod.split(" ")[0]
+
+  const previousPeriod =
+    report.snapshot?.priorPeriod ??
+    previousMonthLabel(report.period, Number(data.preferences[reportSetting(report.id, "comparisonMonths")]) || 1)
+
+  const previousMonth =
+    previousPeriod === previousMonthLabel(report.period) ? previousPeriod.split(" ")[0] : previousPeriod
+
   const last = reports.find((r) => r.workspaceId === report.workspaceId && r.period === previousPeriod && r.snapshot)
-  const matching = new Set(reportPosts(posts, { ...report, period: previousPeriod }).map((p) => p.id))
   const compare = enabled(data, report.id, "compare")
-  const rows = report.snapshot || !compare ? [] : metrics.filter((row) => matching.has(row.post))
+
+  const rows =
+    report.snapshot || !compare
+      ? []
+      : measurementPeriod(
+          posts,
+          metrics.filter((row) => row.workspaceId === report.workspaceId),
+          previousPeriod
+        ).metrics
+
   const saved = report.snapshot ? report.snapshot.previous : last?.snapshot
   const before = compare ? saved : undefined
   const delivery = reportDelivery(data, report)
@@ -150,7 +164,17 @@ export function ReportHighlights() {
               <h2>
                 ${boost.spendUsd.toLocaleString()} spent on {boost.title}
               </h2>
-              {reach && <p>Paid reach was {boost.reach.toLocaleString()}. It is included in combined reach.</p>}
+              {reach && (
+                <p>
+                  Paid reach was {boost.reach.toLocaleString()}.{" "}
+                  {report.snapshot?.paid?.organicReach !== undefined
+                    ? "Organic reach was " + report.snapshot.paid.organicReach.toLocaleString() + "."
+                    : "It is included in combined reach."}
+                </p>
+              )}
+              {sectionsFor(report).includes("Clicks") && report.snapshot?.paid?.clicks !== undefined && (
+                <p>{report.snapshot.paid.clicks.toLocaleString()} paid link clicks</p>
+              )}
             </>
           ) : (
             <>

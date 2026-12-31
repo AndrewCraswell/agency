@@ -4,7 +4,18 @@ import { createPost } from "../domain/posts.ts"
 type Asset = Organization["media"][number]
 
 export function matchesMedia(item: Asset, query: string, workspace = "") {
-  const fields = [item.name, item.alt, item.folder, ...(item.tags ?? []), workspace].join(" ").toLowerCase()
+  const fields = [
+    item.name,
+    item.alt,
+    item.folder,
+    ...(item.tags ?? []),
+    workspace,
+    item.origin?.provider,
+    item.origin?.name,
+    item.origin?.folder
+  ]
+    .join(" ")
+    .toLowerCase()
 
   return query
     .trim()
@@ -70,8 +81,43 @@ export function saveTemplate(w: Organization, p: Post) {
   return true
 }
 
-export function saveCrop(w: Organization, current: Asset, id: string, src: string) {
-  return addMedia(w, { ...current, id, src, name: (current.name + " crop").slice(0, 150), pinned: false })
+export function applyPhotoEdits(w: Organization, draft: Post, crops: Map<string, Asset>) {
+  const ids = [draft.asset, ...(draft.gallery ?? [])]
+  const variants = { ...draft.variants }
+  const library = { ...w, media: w.media.slice() }
+
+  for (const [original, crop] of crops) {
+    const index = ids.indexOf(original)
+    const current = w.media.find((m) => m.id === original && m.workspaceId === draft.workspaceId)
+
+    if (!current || index === -1 || draft.workspaceId !== crop.workspaceId) {
+      return false
+    }
+
+    const { id } = addMedia(library, {
+      ...current,
+      id: crop.id,
+      src: crop.src,
+      origin: undefined,
+      name: current.name.slice(0, 145) + " crop",
+      pinned: false
+    })
+
+    if (id !== original && ids.includes(id)) {
+      return false
+    }
+
+    ids[index] = id
+
+    if (index > 0 && variants["alt-" + original] !== undefined) {
+      variants["alt-" + id] = variants["alt-" + original]
+    }
+  }
+
+  w.media = library.media
+  const [asset, ...gallery] = ids
+
+  return { ...draft, asset, gallery, variants }
 }
 
 export function mediaTags(input: string) {

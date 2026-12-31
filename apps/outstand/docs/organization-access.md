@@ -2,6 +2,8 @@
 
 ## Resume client setup
 
+Use the step names at the top of setup to move between sections. Outstand saves the organization, brand kit or posting target when you leave that step this way. **Skip for now** on the brand kit or first drafts step leaves the saved details unchanged. You can move between steps while composing an invitation. Its recipient and message stay in the open setup session until you close it or reload the page.
+
 Choose the platforms the client needs. **Connect first** lets you choose which sign-in to start when you manage more than one account. The other choices stay selected. You can also create one link for the client and continue drafting.
 
 Returning to the account step restores a pending link when its outstanding platforms match your selection. Connected platforms remain visible in the request. Change the selection to prepare a different request. Revoke unwanted links in Accounts. If the account list fails to refresh, retry before creating another request. For long destination lists, search by name or location. Selections stay checked across searches.
@@ -42,13 +44,13 @@ Each organization can connect accounts for its own workspaces. The [local simula
 
 ## Request accounts from a client
 
-In **Accounts**, choose **Connect an account**, select the platforms, then choose **Ask the client** and **Continue**. **Request access** goes straight to the request editor. Add or remove platforms, enter an optional email address and write a personal note. Select **Create link** once. Setup uses the same request editor.
+In **Accounts**, choose **Connect an account**, select the platforms, then choose **Ask the client** and **Continue**. **Request access** goes straight to the request editor. Add or remove platforms, enter an optional email address and write a personal note. Select **Create link** once. Setup uses the same request editor. Use **Add platform** in setup to include a platform without expanding the full list. **Undo** restores the most recent removal. In the account chooser, press Escape in the search field to clear the filter before closing the dialog.
 
 **Review invitation** opens the React Email template with the sender, recipient, subject and complete message. Check the recipient and choose **Send invitation**. The local Worker captures the email in the organization mailbox. **Review reminder** reuses the link and shows which accounts still need attention. **Copy link** copies one private URL for all requested accounts. Anyone with the link can complete pending sign-ins, so share it only with the intended client.
 
 Email requires a public HTTPS deployment with `BETTER_AUTH_URL` set to its origin, a verified `MAIL_FROM`, `RESEND_API_KEY`, and the organization’s Zernio configuration. Local invitations stay inside the sandbox. The Worker rechecks access, pending accounts and the reviewed version before sending. It records the recipient and time when Resend accepts a message. This does not confirm inbox delivery. Retries use the same [Resend idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys) for that send. Disable click tracking on the sending domain to keep private links out of tracking redirects.
 
-The client opens the link without an organization login. The checklist explains what access allows and shows the sender and note when provided. **Connect** explains which account to choose. In development, choose Preview connection to complete a simulated authorization. Choose **Done for now** to pause, then **Resume** or reopen the same link. After all accounts connect, the client can close the page.
+The client opens the link without an organization login. The checklist explains what access allows and shows the sender and note when provided. **Connect** explains which account to choose. In development, choose Preview connection to complete a simulated authorization. The checklist checks each connection before it marks the account as connected. If a local preview fails, retry the affected platform. Choose **Done for now** to pause, then **Resume** or reopen the same link. Resuming moves keyboard focus to the first account that still needs attention. After all accounts connect, the client can close the page.
 
 Pending links appear in **Accounts**. Use **Preview portal** to see the actual client checklist. **Access requests** shows progress and lets you reuse or revoke a link. Revoking cancels outstanding sign-ins and leaves completed connections in place. After seven days the link expires. **Request a new link** records a request in the organization without revealing private details, sending an email or extending access. An organization admin can then prepare a fresh link.
 

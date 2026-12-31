@@ -3,6 +3,7 @@ import type { OrganizationService } from "../../application/organization"
 import type { Snapshot } from "../../application/ports"
 import { applyChanges } from "../../application/resourceChanges.ts"
 import { parsePatch } from "../../application/resourcePatch.ts"
+import { cloudChangesAllowed } from "../../domain/cloudMedia.ts"
 import type { Organization } from "../../domain/model"
 import { failed, problem } from "./http.server.ts"
 
@@ -14,7 +15,9 @@ export async function patchResources(
   visible: Organization,
   demo: boolean
 ) {
-  if (new URL(request.url).search) {
+  const url = new URL(request.url)
+
+  if (url.search) {
     return problem("Check the query parameters.", 400)
   }
 
@@ -58,6 +61,15 @@ export async function patchResources(
 
   if (!document) {
     return problem("Check your changes", 400)
+  }
+
+  const local = ["localhost", "127.0.0.1"].includes(url.hostname)
+
+  if (!cloudChangesAllowed(visible, document, local)) {
+    return problem(
+      local ? "Reopen the source and import a new copy." : "Cloud imports are available only in the local sandbox.",
+      403
+    )
   }
 
   const saved = await service.apply(state, document, since)

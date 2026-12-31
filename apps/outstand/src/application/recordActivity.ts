@@ -1,5 +1,6 @@
 import { deliveryMethods, enabled } from "../domain/activity.ts"
 import { currentVotes, nextReminder, reviewChannels } from "../domain/approval.ts"
+import { readSteps } from "../domain/approvalSteps.ts"
 import type { Organization, Post } from "../domain/model"
 import { replyRuleKey } from "../domain/replyRules.ts"
 
@@ -123,6 +124,14 @@ function postChanges(
     if (p.reviewRound !== old?.reviewRound && p.reviewRound) {
       const expected = reviewChannels({ ...w, accounts }, p)
       const scope = p.reviewScope ?? p.clientReview ?? []
+
+      if (p.skippedSteps?.length) {
+        const steps = readSteps(w.preferences[p.workspaceId + "approvalSteps"])
+
+        for (const i of p.skippedSteps) {
+          log("skipped " + steps[i]?.name + " for " + version + ". Reason given by the admin — " + p.reviewException)
+        }
+      }
 
       if (p.skipInternalReview) {
         log("skipped internal review for " + version + ". Reason given by the admin — " + p.reviewException)

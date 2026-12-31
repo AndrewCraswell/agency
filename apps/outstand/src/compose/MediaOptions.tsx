@@ -2,11 +2,11 @@ import { Button } from "@buildkitgg/shadcn/button"
 import { Input } from "@buildkitgg/shadcn/input"
 import { Label } from "@buildkitgg/shadcn/label"
 import { Slider } from "@buildkitgg/shadcn/slider"
-import { AudioLines, Captions, Crop, Eraser, Maximize, Scan } from "lucide-react"
+import { AudioLines, Captions, Crop, Eraser, FlipHorizontal2, Maximize, RotateCcw, RotateCw, Scan } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useOrganization } from "../context"
 import { Choice } from "../ui/Choice"
-import { clipStyle, drawOverlay, type MediaEdits } from "./clipExport"
+import { clipStyle, colorFilters, drawOverlay, type MediaEdits } from "./clipExport"
 
 const videoTools = [
   { Icon: Captions, title: "Generate captions", detail: "Transcribe the audio in this clip." },
@@ -49,15 +49,66 @@ type MediaOptionsProps = {
   media: "Video" | "Photo"
   tool: string
   settings: MediaEdits
-  onChange: (patch: Partial<MediaEdits>) => void
+  onChange: (patch: Partial<MediaEdits>, replace?: boolean) => void
+}
+
+const adjustments = [
+  ["Crop", "zoom", "Zoom", 100, 220, 100],
+  ["Crop", "positionX", "Horizontal position", 0, 100, 50],
+  ["Crop", "positionY", "Vertical position", 0, 100, 50],
+  ["Adjust", "brightness", "Brightness", 20, 220, 100],
+  ["Adjust", "contrast", "Contrast", 0, 200, 100],
+  ["Adjust", "saturation", "Saturation", 0, 200, 100],
+  ["Text", "overlaySize", "Text size", 50, 150, 100],
+  ["Text", "overlayY", "Text position", 20, 95, 85]
+] as const
+
+function Adjustments({ media, tool, settings, onChange }: MediaOptionsProps) {
+  const adjusting = useRef("")
+  const group = ["Stickers", "Brand"].includes(tool) ? "Text" : tool
+
+  if (group === "Text" && !settings.overlay) {
+    return null
+  }
+
+  return adjustments.map(([section, field, title, min, max, fallback]) => {
+    if (section !== group || (media === "Video" && field !== "brightness" && field !== "zoom")) {
+      return null
+    }
+
+    const value = settings[field] ?? fallback
+
+    return (
+      <Label key={field} className="grid gap-4">
+        <span className="flex justify-between gap-3">
+          {title}
+          <span className="text-muted-foreground tabular-nums">{value}%</span>
+        </span>
+        <Slider
+          aria-label={title}
+          value={[value]}
+          min={min}
+          max={max}
+          onValueChange={(v) => {
+            onChange({ [field]: Array.isArray(v) ? v[0] : v }, adjusting.current === field)
+            adjusting.current = field
+          }}
+          onValueCommitted={() => {
+            adjusting.current = ""
+          }}
+        />
+      </Label>
+    )
+  })
 }
 
 export function MediaOptions({ media, tool, settings, onChange: change }: MediaOptionsProps) {
   const { data, draft: p } = useOrganization()
   const ai = media === "Photo" ? photoTools : videoTools
   const { width, height } = clipStyle(settings)
-  const sizes = [1080, 720].map((w) => w + " × " + clipStyle({ ...settings, width: w }).height + " px")
-  const adjustment = tool === "Crop" ? "zoom" : "brightness"
+  const widths = media === "Photo" ? [1440, 1080, 720] : [1080, 720]
+  const sizes = widths.map((w) => w + " × " + clipStyle({ ...settings, width: w }).height + " px")
+  const rotation = settings.rotation ?? 0
   const colors = data.workspaces.find((c) => c.id === p.workspaceId)?.colors ?? []
 
   return (
@@ -84,22 +135,39 @@ export function MediaOptions({ media, tool, settings, onChange: change }: MediaO
         )}
       </div>
 
-      {(tool === "Crop" || tool === "Adjust") && (
-        <Label className="grid gap-4">
-          {adjustment === "zoom" ? "Zoom" : "Brightness"} {settings[adjustment]}%
-          <Slider
-            aria-label={adjustment}
-            value={[settings[adjustment]]}
-            min={adjustment === "zoom" ? 100 : 20}
-            max={220}
-            onValueChange={(v) => change({ [adjustment]: Array.isArray(v) ? v[0] : v })}
-          />
-        </Label>
+      {tool === "Crop" && media === "Photo" && (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Rotate left"
+            onClick={() => change({ rotation: (rotation + 270) % 360 })}
+          >
+            <RotateCcw />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Rotate right"
+            onClick={() => change({ rotation: (rotation + 90) % 360 })}
+          >
+            <RotateCw />
+          </Button>
+          <Button
+            variant="outline"
+            aria-pressed={!!settings.mirror}
+            onClick={() => change({ mirror: !settings.mirror })}
+          >
+            <FlipHorizontal2 />
+            Flip
+          </Button>
+          <output className="text-sm tabular-nums">{rotation}°</output>
+        </div>
       )}
       {tool === "Filters" && (
         <Choice
           label="Color filter"
-          options={["Original", "Mono", "Warm"]}
+          options={media === "Photo" ? colorFilters : ["Original", "Mono", "Warm"]}
           value={settings.filter}
           onChange={(filter) => change({ filter })}
         />
@@ -143,7 +211,8 @@ export function MediaOptions({ media, tool, settings, onChange: change }: MediaO
           </div>
         </>
       )}
-      <Label className="grid gap-2 mt-[52px] [&>div]:w-full [&_select]:w-full [&_select]:h-10">
+      <Adjustments media={media} tool={tool} settings={settings} onChange={change} />
+      <Label className="grid gap-2 lg:mt-[52px] [&>div]:w-full [&_select]:w-full [&_select]:h-10">
         Output size
         <Choice
           label="Output size"

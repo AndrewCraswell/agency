@@ -35,3 +35,11 @@ With review on, you can save a schedule without entering an email address. Savin
 Set **Repeat monthly** and choose a schedule. Opening Reports checks for due drafts. The local worker also checks signed-in organizations in the background. After 9 AM Pacific on the first weekday or first Monday, Outstand looks for the previous calendar month’s measured posts. It skips months without results, existing reports and periods at or before the source report. Returning to Reports checks again.
 
 The new draft keeps the selected sections and recipients. Add a fresh summary and next steps. Review is on by default. With review off, the local worker queues a recurring report when prepared or a dated report at 9 AM in the workspace time zone. At least one valid recipient and saved results are required. Signed-in owners can refresh delivery status and inspect the receipt for each recipient. The worker retries failed jobs up to five total attempts. Choose **Retry delivery** after those attempts fail. Changes to the report or destination invalidate the queued copy. No email leaves the sandbox.
+
+## Compare months and plan delivery
+
+In report options, enable comparison under Sections and branding. When more than one earlier month is available, choose a comparison month. Previewing captures the results for that comparison. A monthly schedule keeps the interval, so comparing a month with the same month last year stays a year apart.
+
+Choose the first weekday, first Monday, fifth or fifteenth at 9 AM Pacific. Delivery schedules shows the next run, recipient and review requirement. Pause a schedule to hold pending monthly reports. Resuming may release a pending report. Automatic delivery stays in the local test inbox.
+
+For clients with results access, the portal uses the report's selected measures and sections. Hiding reach hides the chart. Hiding comparisons or top posts also removes the corresponding data from the client response.

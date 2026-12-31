@@ -1,6 +1,7 @@
 import type { Identity } from "../domain/identity"
 import { deliveryMethods, topics } from "./activity.ts"
 import { currentVotes, pendingFor, reviewers, retainedVotes } from "./approval.ts"
+import { clientCopy } from "./clientCopy.ts"
 import { type Organization, type Post, hasValidReferences, emptyOrganization } from "./model.ts"
 import {
   channelPhotos,
@@ -12,6 +13,7 @@ import {
   reviewVersion,
   videoSource
 } from "./posts.ts"
+import { enabled, sectionsFor } from "./reportSettings.ts"
 
 const same = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -62,6 +64,7 @@ function reportKeys(reports: Organization["reports"]) {
     "topPosts",
     "showNext",
     "boost",
+    "comparisonMonths",
     "compare",
     "attachPdf",
     "branding",
@@ -290,10 +293,36 @@ export function project(
         ? []
         : w.reports
             .filter((r) => scoped(r) && r.sentAt && r.snapshot)
-            .map((r) => ({ ...r, recipient: "", delivery: undefined }))
+            .map((r) => {
+              const copy = clientCopy(w, r)
+              const shared = (key: string) => enabled(w, r.id, key)
+
+              const chart =
+                r.snapshot && sectionsFor(r).includes("Reach")
+                  ? {
+                      dailyReach: r.snapshot.dailyReach,
+                      prior: shared("compare") ? r.snapshot.previous?.dailyReach : undefined,
+                      priorPeriod: shared("compare") ? r.snapshot.priorPeriod : undefined,
+                      topPosts: shared("topPosts") ? r.snapshot.topPosts : undefined
+                    }
+                  : undefined
+
+              return {
+                id: r.id,
+                title: r.title,
+                period: r.period,
+                body: r.body,
+                workspaceId: r.workspaceId,
+                sentAt: r.sentAt,
+                recipient: "",
+                sections: [],
+                clientCopy: copy,
+                clientChart: chart
+              }
+            })
 
     for (const report of reports) {
-      for (const post of report.snapshot?.topPosts ?? []) {
+      for (const post of report.clientChart?.topPosts ?? []) {
         assets.add(post.asset)
       }
     }
@@ -345,6 +374,7 @@ export function project(
     conversations: team ? w.conversations.filter(scoped) : [],
     reports,
     alerts: team ? w.alerts.filter(scoped) : [],
+    paidMetrics: team ? w.paidMetrics?.filter(scoped) : undefined,
     metrics: team ? w.metrics.filter(scoped) : []
   }
 }
@@ -443,10 +473,13 @@ export function merge(full: Organization, submitted: Organization, a: Identity, 
   const admin = a.access === "Admin"
   const contributor = a.access === "Contributor"
 
+  const workspaceSettings = (w: Organization) =>
+    w.workspaces.map((workspace) => (contributor ? workspace : { ...workspace, cloudLibrary: undefined }))
+
   if (
     submitted.workspaces.length !== 1 ||
     submitted.workspaces[0]?.id !== own ||
-    (!admin && !same(old.workspaces, submitted.workspaces)) ||
+    (!admin && !same(workspaceSettings(old), workspaceSettings(submitted))) ||
     !allowedPosts(full, old.posts, submitted.posts, contributor)
   ) {
     return null
@@ -454,7 +487,8 @@ export function merge(full: Organization, submitted: Organization, a: Identity, 
 
   if (
     contributor &&
-    (!same(submitted.conversations, old.conversations) ||
+    (submitted.media.some((item) => item.origin && !old.media.some((m) => m.id === item.id)) ||
+      !same(submitted.conversations, old.conversations) ||
       !same(submitted.reports, old.reports) ||
       !same(submitted.alerts, old.alerts) ||
       old.media.some(

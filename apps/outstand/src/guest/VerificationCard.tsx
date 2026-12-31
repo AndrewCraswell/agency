@@ -31,6 +31,15 @@ export function VerificationCard({
   const [help, showHelp] = useState(false)
   const [expired, expire] = useState(() => codeExpires !== undefined && codeExpires <= Date.now())
   const input = useRef<HTMLInputElement>(null)
+  const refreshButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (expired) {
+      refreshButton.current?.focus()
+    } else if (!preview) {
+      input.current?.focus()
+    }
+  }, [preview, expired])
 
   useEffect(() => {
     if (!codeExpires || expired) {
@@ -73,10 +82,11 @@ export function VerificationCard({
   const action = busy ? "Verifying…" : "Verify code"
 
   return (
-    <div className="grid min-h-[calc(100svh-106px)] justify-center content-start pt-14 bg-muted">
+    <div className="grid min-h-[calc(100svh-106px)] justify-center content-start pt-14 max-sm:pt-4 pb-8 bg-muted">
       <Card className="w-[min(590px,92vw)] sm:min-h-[632px] py-10 motion-safe:animate-reveal">
         <CardContent className="px-5 sm:px-10">
           <form
+            aria-busy={busy}
             className="grid gap-6"
             onSubmit={(e) => {
               e.preventDefault()
@@ -86,18 +96,21 @@ export function VerificationCard({
             <h1 className="text-[26px] leading-9 font-bold">
               Review {count} {count === 1 ? "post" : "posts"}
             </h1>
-            <p className="text-[15px] text-muted-foreground mt-1 leading-5">
+            <p
+              id="verification-instructions"
+              className="text-[15px] text-muted-foreground mt-1 leading-5 wrap-anywhere"
+            >
               {preview
                 ? "Guests enter a six-digit code to open the posts you share. No account needed."
-                : "Enter the six-digit code from the organization. You don’t need an account to review these posts."}
+                : "Enter the six-digit code from " + organizationName + ". You don’t need an account."}
             </p>
             {expired ? (
-              <div className="grid gap-4 p-5 bg-muted rounded-xl mt-6">
+              <div className="grid gap-4 p-5 bg-muted rounded-xl mt-6 wrap-anywhere motion-safe:animate-reveal">
                 <h2 className="font-semibold">You need a new code</h2>
-                <p className="text-muted-foreground leading-6">
+                <p id="verification-expired" className="text-muted-foreground leading-6">
                   Ask {organizationName} for another code. When it arrives, check this invitation again.
                 </p>
-                <Button type="button" onClick={refresh}>
+                <Button ref={refreshButton} aria-describedby="verification-expired" type="button" onClick={refresh}>
                   Check for a new code
                 </Button>
               </div>
@@ -107,7 +120,7 @@ export function VerificationCard({
                   ref={input}
                   aria-label="Verification code"
                   aria-invalid={!!message}
-                  aria-describedby={message ? "verification-error" : undefined}
+                  aria-describedby={message ? "verification-error" : "verification-instructions"}
                   containerClassName="sm:mt-[61px] mb-5 w-full"
                   maxLength={6}
                   pattern="[0-9]*"
@@ -162,7 +175,9 @@ export function VerificationCard({
           </form>
         </CardContent>
       </Card>
-      <p className="mt-[62px] text-center text-sm text-muted-foreground">Shared by {organizationName}</p>
+      <p className="mt-[62px] max-sm:mt-7 text-center text-sm text-muted-foreground wrap-anywhere">
+        Shared by {organizationName}
+      </p>
     </div>
   )
 }

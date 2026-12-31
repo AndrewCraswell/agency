@@ -8,6 +8,7 @@ export type Measure = {
   value: number | undefined
   previous?: number
   formatted?: string
+  detail?: string
 }
 
 type PerformanceTotalsProps = {
@@ -44,7 +45,7 @@ export function PerformanceTotals({ measures, period, prior, onExplain }: Perfor
       aria-label="Performance totals"
     >
       {measures.map((item, i) => {
-        const note = change(item, period, prior)
+        const note = item.detail ?? change(item, period, prior)
         const value = item.value
         const metric = value !== undefined && item.label !== "Followers" ? count(value) : value?.toLocaleString()
 

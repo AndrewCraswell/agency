@@ -6,11 +6,13 @@ import { Separator } from "@buildkitgg/shadcn/separator"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
 import { Textarea } from "@buildkitgg/shadcn/textarea"
 import { Check, Asterisk, Sparkles, Type, NotebookText, Users, RefreshCw, Globe } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { readLogo, importBrand } from "../adapters/brand"
 import { upload, type Asset } from "../adapters/upload"
 import { configureOrganization, setPostingGoals, saveBrand } from "../application/workspaces"
+import { useRequestDraft } from "../connections/useRequestDraft"
 import { useOrganization } from "../context"
+import { sites } from "../domain/model"
 import { newWorkspace } from "../domain/posts"
 import type { SiteBrand } from "../domain/siteBrand"
 import { AccountMenu } from "../shell/AccountMenu"
@@ -33,12 +35,14 @@ const steps = ["Organization", "Brand kit", "Accounts", "First drafts"]
 const formats = [
   ["Week", "Suggest a week", "Review four ideas with links to their sources.", Sparkles],
   ["Social post", "Social post", "Text, photos, a video or a link", Type],
-  ["Blog article", "Blog article", "Write an article for your website.", NotebookText]
+  ["Blog article", "Blog article", new Intl.ListFormat("en", { type: "disjunction" }).format(sites), NotebookText]
 ] as const
 
 export function Setup() {
   const { id, go, change, data, account, workspace, create } = useOrganization()
   const step = workspace ? id : "12.01"
+  const request = useRequestDraft()
+  const panel = useRef<HTMLElement>(null)
   const [organizationName, nameOrganization] = useState(data.name)
   const [name, rename] = useState(workspace?.name || "")
   const [site, set] = useState(workspace?.site || "")
@@ -51,6 +55,10 @@ export function Setup() {
   const [owner, chooseOwner] = useState("We manage clients")
   const [goal, setGoal] = useState(String(workspace?.goal ?? 4))
   const [format, pick] = useState("Week")
+
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true })
+  }, [step])
 
   function start(next: string) {
     const display = owner === "We manage clients" ? name.trim() : organizationName.trim()
@@ -109,7 +117,12 @@ export function Setup() {
 
   const index = Number(step.slice(3)) - 1
   const ownBrand = owner === "Our own brand"
-  const hasNames = organizationName.trim() && (ownBrand || name.trim())
+
+  const nameInvalid =
+    !organizationName.trim() || organizationName.length > 150 || (!ownBrand && (!name.trim() || name.length > 150))
+
+  const brandInvalid = site.length > 250 || voice.length > 60000
+  const blocked = busy || (step === "12.01" && nameInvalid) || (step === "12.02" && brandInvalid)
 
   function saveGoal() {
     change((w) => setPostingGoals(w, [{ id: workspace.id, goal: Number(goal) }]))
@@ -134,7 +147,7 @@ export function Setup() {
   }
 
   function handleSave(next: string) {
-    if (busy || site.length > 250 || voice.length > 60000) {
+    if (busy || brandInvalid) {
       return
     }
 
@@ -142,25 +155,31 @@ export function Setup() {
     go(next)
   }
 
-  function exit() {
+  function leaveStep(next: string) {
+    if (blocked || next === step) {
+      return
+    }
+
+    fail("")
+
     if (step === "12.01") {
-      return start("01.01")
+      return start(next)
     }
 
     if (step === "12.02") {
-      return handleSave("01.01")
+      return handleSave(next)
     }
 
     if (step === "12.04") {
       saveGoal()
     }
 
-    go("01.01")
+    go(next)
   }
 
   return (
     <main className="min-h-screen">
-      <header className="flex justify-between items-center px-11 h-[88px] border-b max-lg:px-4 max-lg:flex-wrap max-lg:h-auto max-lg:gap-3 max-lg:py-4">
+      <header className="flex justify-between items-center xl:px-11 px-5 xl:h-[88px] h-17 border-b max-lg:px-4 max-lg:flex-wrap max-lg:h-auto max-lg:gap-3 max-lg:py-4">
         <span className="flex items-center gap-2 text-[22px] font-bold">
           <span className="inline-grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <Asterisk />
@@ -172,13 +191,13 @@ export function Setup() {
           className="flex grow max-w-[720px] mx-4 items-center max-lg:order-last max-lg:mx-0 max-lg:max-w-none max-lg:w-full max-lg:justify-between"
         >
           {steps.map((label, i) => (
-            <div key={label} className="flex flex-1 items-center gap-4 max-lg:flex-none">
+            <div key={label} className="flex flex-1 items-center xl:gap-4 gap-1 max-lg:flex-none">
               <Button
                 className="gap-2.5 text-[14px] px-0"
                 variant="ghost"
-                disabled={!workspace && i > 0}
+                disabled={blocked || (!workspace && i > 0)}
                 aria-current={index === i ? "step" : undefined}
-                onClick={() => go("12.0" + (i + 1))}
+                onClick={() => leaveStep("12.0" + (i + 1))}
               >
                 <span
                   className={
@@ -196,25 +215,21 @@ export function Setup() {
           ))}
         </nav>
         {workspace ? (
-          <Button
-            variant="outline"
-            className="w-33"
-            disabled={
-              busy || organizationName.length > 150 || name.length > 150 || site.length > 250 || voice.length > 60000
-            }
-            onClick={exit}
-          >
+          <Button variant="outline" className="w-33" disabled={blocked} onClick={() => leaveStep("01.01")}>
             Save and exit
           </Button>
         ) : (
           <AccountMenu trigger={<Button variant="outline">Account</Button>} />
         )}
       </header>
-      <div className="grid max-[1281px]:px-[4vw] max-[1281px]:gap-[3vw] min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1.135fr)] gap-[5vw] pl-[6vw] pr-[3.2vw] pt-[38px] pb-[50px]">
+      <div className="grid max-xl:px-[3vw] max-xl:gap-[3vw] max-xl:py-5 max-sm:px-4 min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,1.135fr)] gap-[5vw] pl-[6vw] pr-[3.2vw] pt-[38px] pb-[50px]">
         <section
           key={step}
+          ref={panel}
+          tabIndex={-1}
+          aria-label={steps[index]}
           className={
-            "flex flex-col pb-[27px] motion-safe:animate-reveal [&_h1]:text-[30px] [&_h1]:leading-9 [&>div>p]:text-base [&>div>p]:leading-[22px] [&>div>p]:text-muted-foreground [&_input]:h-[42px] [&_input]:shadow-none [&_label]:font-semibold [&_label]:text-[13px] " +
+            "flex flex-col min-w-0 outline-none pb-[27px] max-xl:pb-1 max-xl:pt-1 max-xl:gap-4 max-xl:[&_h1]:text-2xl max-xl:[&_h1]:leading-7 max-xl:[&>div>p]:text-sm max-xl:[&>div>p]:leading-5 motion-safe:animate-reveal [&_h1]:text-[30px] [&_h1]:leading-9 [&>div>p]:text-base [&>div>p]:leading-[22px] [&>div>p]:text-muted-foreground [&_input]:h-[42px] [&_input]:shadow-none [&_input]:font-normal [&_label]:font-semibold [&_label]:text-[13px] " +
             (step === "12.04" ? "gap-[22px] pt-[22px]" : "gap-[30px] pt-[38px]")
           }
         >
@@ -226,7 +241,7 @@ export function Setup() {
                 <p>Give each client a private workspace for posts, feedback and results.</p>
               </div>
               <Tabs value={owner} onValueChange={chooseOwner}>
-                <TabsList className="w-[min(100%,545px)] mt-3 min-[1281px]:mt-[38px] mb-[35px] [&_button]:text-[13px]">
+                <TabsList className="w-[min(100%,545px)] mt-3 min-[1281px]:mt-[38px] mb-[35px] max-xl:my-1 [&_button]:text-[13px]">
                   {["We manage clients", "Our own brand"].map((label) => (
                     <TabsTrigger key={label} value={label}>
                       {label}
@@ -234,17 +249,15 @@ export function Setup() {
                   ))}
                 </TabsList>
               </Tabs>
-              <Field label="Your organization’s name" value={organizationName} onChange={nameOrganization} />
-              {!ownBrand && <Field label="First workspace" value={name} onChange={rename} />}
-              <p className="mt-10 flex items-center h-[46px] gap-3 px-3.5 bg-secondary text-secondary-foreground rounded-lg text-[13px]">
+              <div className="grid gap-4 xl:gap-10 xl:mt-1">
+                <Field label="Your organization’s name" value={organizationName} onChange={nameOrganization} />
+                {!ownBrand && <Field label="First workspace" value={name} onChange={rename} />}
+              </div>
+              <p className="xl:mt-[33px] flex items-center min-h-[46px] gap-3 px-3.5 bg-secondary text-secondary-foreground rounded-lg text-[13px]">
                 <Users size={16} />
                 You can invite your client after you’ve set things up.
               </p>
-              <SetupActions
-                disabled={!hasNames || name.length > 150 || organizationName.length > 150}
-                onContinue={() => start("12.02")}
-                label="Continue"
-              />
+              <SetupActions disabled={blocked} onContinue={() => start("12.02")} label="Continue" />
             </>
           )}
           {step === "12.02" && (
@@ -260,7 +273,7 @@ export function Setup() {
                 </p>
               </div>
               <div className="grid gap-3 min-[1281px]:mt-3.5">
-                <div className="grid grid-cols-[1fr_auto] items-end gap-3.5">
+                <div className="grid sm:grid-cols-[minmax(0,1fr)_auto] items-end gap-3.5">
                   <div className="relative">
                     <Input
                       className="pr-10"
@@ -289,7 +302,7 @@ export function Setup() {
                     disabled={busy || !site.trim() || account.demo}
                     onClick={importSite}
                   >
-                    <RefreshCw />
+                    <RefreshCw className={busy ? "motion-safe:animate-spin" : undefined} />
                     {busy && "Reading website…"}
                     {!busy && (site && voice ? "Refresh" : "Import with Firecrawl")}
                   </Button>
@@ -309,7 +322,7 @@ export function Setup() {
                 </div>
               )}
               {voice && (
-                <div className="flex items-center gap-3.5 mb-7">
+                <div className="flex items-center gap-3.5 xl:mb-7">
                   <span className="grid size-9 place-items-center bg-secondary rounded-lg">
                     <Check size={18} />
                   </span>
@@ -338,8 +351,8 @@ export function Setup() {
                 </div>
               )}
               <SetupActions
-                navigation={{ back: "12.01", skip: "12.03" }}
-                disabled={busy || site.length > 250 || voice.length > 60000}
+                navigation={{ back: () => leaveStep("12.01"), skip: "12.03", busy }}
+                disabled={blocked}
                 onContinue={() => handleSave("12.03")}
                 label="Save brand kit"
               />
@@ -357,22 +370,24 @@ export function Setup() {
               </div>
               <div className="grid gap-[13px] mt-1">
                 {formats.map(([key, label, description, Icon]) => (
-                  <div key={key} className="flex gap-2 items-stretch min-w-0">
+                  <div key={key} className="relative flex items-stretch min-w-0">
                     <Button
                       aria-label={label}
                       aria-pressed={format === key}
                       variant={format === key ? "secondary" : "outline"}
                       className={
-                        "min-w-0 grow shrink gap-3.5 px-4 justify-start shadow-none rounded-xl text-foreground aria-pressed:ring-1 aria-pressed:ring-primary " +
+                        "min-w-0 h-auto grow shrink gap-2 xl:gap-3.5 xl:px-4 py-3 max-xl:min-h-19 justify-start shadow-none rounded-xl text-foreground aria-pressed:ring-1 aria-pressed:ring-primary " +
                         (key === "Week" ? "min-h-[108px]" : "min-h-[93px]")
                       }
                       onClick={() => pick(key)}
                     >
-                      <span className="bg-secondary text-secondary-foreground size-[38px] rounded-lg grid place-items-center">
+                      <span className="bg-secondary text-secondary-foreground size-[38px] shrink-0 max-sm:hidden rounded-lg grid place-items-center">
                         <Icon />
                       </span>
-                      <span className="text-left grid gap-1 grow">
-                        <span className="flex gap-9 items-center text-[13px] font-semibold">
+                      <span
+                        className={"text-left grid gap-1 grow min-w-0 " + (key === "Social post" ? "pr-[88px]" : "")}
+                      >
+                        <span className="flex flex-wrap gap-1 xl:gap-9 items-center text-[13px] font-semibold">
                           {label}
                           {key === "Week" && (
                             <Badge variant="outline" className="bg-background text-primary rounded-md">
@@ -384,7 +399,7 @@ export function Setup() {
                       </span>
                       <span
                         className={
-                          "grid place-items-center rounded-sm size-4 border " +
+                          "grid place-items-center rounded-sm size-4 shrink-0 border " +
                           (format === key ? "bg-primary text-primary-foreground" : "bg-background")
                         }
                       >
@@ -395,11 +410,10 @@ export function Setup() {
                       <Button
                         aria-pressed={format === "Text post"}
                         size="sm"
-                        variant={format === "Text post" ? "secondary" : "outline"}
-                        className="w-[108px] rounded-xl min-h-[93px] flex-col gap-2 text-[13px] font-semibold"
+                        variant={format === "Text post" ? "secondary" : "ghost"}
+                        className="absolute z-10 inset-y-0 my-auto right-11 aria-pressed:ring-1 aria-pressed:ring-primary text-[13px] text-primary"
                         onClick={() => pick("Text post")}
                       >
-                        <Type />
                         Text post
                       </Button>
                     )}
@@ -407,7 +421,7 @@ export function Setup() {
                 ))}
               </div>
               <Separator />
-              <div className="flex items-start justify-between gap-5 [&>div:last-child]:w-[178px] [&_select]:w-full [&_select]:h-10">
+              <div className="flex items-start justify-between gap-5 max-sm:flex-wrap [&>div:last-child]:w-[178px] [&_select]:w-full [&_select]:h-10">
                 <div>
                   <h3 className="text-base">Weekly posting target</h3>
                   <small className="block mt-2 max-w-[320px] text-[13px]">
@@ -423,7 +437,7 @@ export function Setup() {
               </div>
               <small>Drafts stay private until you share them.</small>
               <SetupActions
-                navigation={{ back: "12.03", skip: "12.05" }}
+                navigation={{ back: () => leaveStep("12.03"), skip: "12.05" }}
                 onContinue={handleDraft}
                 label={format === "Week" ? "Preview my week" : "Create draft"}
               />
@@ -432,6 +446,7 @@ export function Setup() {
           {error && <p role="alert">{error}</p>}
         </section>
         <SetupPreview
+          request={request}
           colors={review?.colors.length ? review.colors : workspace?.colors}
           logo={logo?.src}
           editIdentity={() => handleSave("10.01")}

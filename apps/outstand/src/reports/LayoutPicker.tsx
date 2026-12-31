@@ -131,7 +131,9 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
                             checked={!hidden && !!value.extras?.[key]}
                             onCheckedChange={(checked) => update({ extras: { ...value.extras, [key]: checked } })}
                           />
-                          {label}
+                          {key === "compare" && (value.comparisonMonths ?? 1) > 1
+                            ? "Compare with an earlier month"
+                            : label}
                         </Label>
                       )
                     })}

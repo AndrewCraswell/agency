@@ -42,7 +42,7 @@ export function OrganizationPage() {
 
   if (editor) {
     return (
-      <main className="min-w-[960px]">
+      <main className={page === "03.05" ? "min-w-0" : "min-w-[960px]"}>
         <DraftNotice />
         <Compose key={page + draft.id} />
       </main>

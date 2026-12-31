@@ -18,7 +18,7 @@ type ProviderSignInProps = {
   platform: string
   workspaceName: string
   url?: string
-  onStart: () => void
+  onStart: (unconfirmed?: boolean) => void
   waiting: boolean
   simulation?: boolean
   preview?: boolean
@@ -34,7 +34,37 @@ export function ProviderSignIn({
   simulation
 }: ProviderSignInProps) {
   const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
   const simulated = simulation && url?.startsWith("https://simulation.invalid/connect/")
+
+  async function authorize() {
+    if (saving || !simulated || !url) {
+      return
+    }
+
+    setSaving(true)
+    let confirmed = false
+
+    try {
+      const response = await fetch("/api/local/authorizations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        body: JSON.stringify({ step: url.split("/").at(-1) })
+      })
+
+      confirmed = response.ok
+    } catch {
+      // A lost response may still have consumed the grant. Recheck the portal before offering a retry.
+    } finally {
+      setSaving(false)
+      setOpen(false)
+    }
+
+    onStart(!confirmed)
+  }
+
   const provider = platform === "Google Business" ? "Google" : platform
 
   const target =
@@ -43,7 +73,14 @@ export function ProviderSignIn({
       : "the " + accountType(platform).toLowerCase() + " for "
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!saving) {
+          setOpen(value)
+        }
+      }}
+    >
       <DialogTrigger
         render={
           <Button
@@ -61,7 +98,7 @@ export function ProviderSignIn({
         <DialogHeader className="gap-3">
           <PlatformIcon platform={platform} />
           <DialogTitle className="text-xl font-semibold">
-            {simulated ? "Preview connection to " : "Sign in with "}
+            {simulated || preview ? "Preview connection to " : "Sign in with "}
             {provider}
           </DialogTitle>
           <DialogDescription className="leading-relaxed wrap-anywhere">
@@ -80,28 +117,15 @@ export function ProviderSignIn({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-          {simulated && url && (
-            <Button
-              onClick={async () => {
-                try {
-                  await fetch("/api/local/authorizations", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ step: url.split("/").at(-1) })
-                  })
-                } catch {
-                  // A failed response can still mean the grant was used. Reload the authoritative checklist.
-                }
-
-                onStart()
-                setOpen(false)
-              }}
-            >
-              Preview connection
+          <DialogClose render={<Button variant="outline" disabled={saving} />}>Cancel</DialogClose>
+          {simulated && (
+            <Button disabled={saving} aria-busy={saving} onClick={authorize}>
+              {saving && <LoaderCircle className="motion-safe:animate-spin" />}
+              {saving ? "Connecting…" : "Preview connection"}
             </Button>
           )}
-          {!simulated && url && (
+          {simulation && !simulated && <p role="alert">Refresh the portal to try this connection again.</p>}
+          {!simulation && url && (
             <a
               href={url}
               target="_blank"
@@ -115,7 +139,7 @@ export function ProviderSignIn({
               Continue to {provider} <ExternalLink aria-hidden="true" />
             </a>
           )}
-          {!url && (
+          {!simulation && !url && (
             <Button
               onClick={() => {
                 setOpen(false)

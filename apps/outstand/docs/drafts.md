@@ -45,3 +45,7 @@ on the device where you started it. Use the client review and report sharing con
 With the [simulator](simulation.md) running, run `node --test tests/drafts.test.mjs`. The browser cases
 exercise local D1, including a browser restart, blocked storage, two tabs editing the same post, a pending
 save, offline edits and deep links.
+
+## Restore a version
+
+Open Version history, choose one of the last 15 revisions and select Restore as draft. The new draft includes the original title, text, destinations, labels, platform variants, first comments, media, alt text, Instagram crops and article fields. Review the draft before saving. The original post retains its schedule, discussions, decisions and delivery history. Moving a post to another client clears its earlier versions.

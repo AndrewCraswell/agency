@@ -176,9 +176,13 @@ export async function background(db: D1Database, clock = Date.now) {
         const post = postSchema.parse(JSON.parse(row.data))
         const step = activeStep(post)
 
+        const members = step?.role
+          ? await organizationResources(db, organizationId).roleEmails(post.workspaceId, step.role)
+          : undefined
+
         const eligible =
           post.status === "In review"
-            ? step && editors(step).includes(message.recipient) && !step.votes.includes(message.recipient)
+            ? step && (members ?? editors(step)).includes(message.recipient) && !step.votes.includes(message.recipient)
             : post.status === "Approved" && pendingFor(post, message.recipient).length
 
         if (!eligible || post.reviewRound !== message.round || stepIndex(post) !== message.step) {

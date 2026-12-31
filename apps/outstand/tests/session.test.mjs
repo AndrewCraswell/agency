@@ -156,6 +156,30 @@ await test("a signed-in reviewer compares a revised caption and first comment wi
   await capture(page, "07.09-comparison")
   await page.keyboard.press("Escape")
   await expect(compare).toBeFocused()
+
+  const comment = page.getByRole("textbox", { name: "Add a comment" })
+  await comment.fill("The new hours look right.")
+  await page.getByRole("button", { name: "Clear comment draft" }).press("Enter")
+  await expect(comment).toHaveValue("")
+  await page.getByRole("button", { name: "Restore comment draft" }).press("Enter")
+  await expect(comment).toHaveValue("The new hours look right.")
+  await expect(comment).toBeFocused()
+  await comment.press("Enter")
+  await expect(comment).toHaveValue("")
+  await expect(comment).toBeFocused()
+  await expect(page.getByRole("button", { name: "Restore comment draft" })).toHaveCount(0)
+  await expect(page.getByText("The new hours look right.", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: /^Approve LinkedIn/ }).press("Enter")
+  await page.getByRole("dialog").getByRole("button", { name: "Approve LinkedIn" }).press("Enter")
+  await expect(page.getByRole("heading", { name: "You’re all caught up" })).toBeVisible()
+  const details = page.locator("details").filter({ hasText: post.title })
+  await details.locator("summary").press("Enter")
+  await expect(details).toContainText("See the menu on Thursday.")
+  await expect(details).toContainText("The new hours look right.")
+  await expect(details.getByRole("list", { name: "Approval history" })).toContainText("You approved")
+  await capture(page, "07.08-history")
+  await page.getByRole("button", { name: "Return to calendar" }).press("Enter")
+  await expect(page.getByRole("tab", { name: "Calendar" })).toHaveAttribute("aria-selected", "true")
 })
 
 await test("local Worker validates the session, owner and revision", async () => {
@@ -259,7 +283,8 @@ await test("organizations enforce workspace grants, invitations, privacy, review
     status: "Approved",
     clientReview: ["LinkedIn"],
     variants: { X: "hidden", LinkedIn: "shared" },
-    history: ["secret"],
+    history: [createPost("Text", one.id, "Private", "secret")],
+    revision: 2,
     notes: ["private"],
     comments: [{ author: "Test", private: true, text: "private", at: "now" }]
   }
@@ -267,7 +292,7 @@ await test("organizations enforce workspace grants, invitations, privacy, review
   const now = new Date()
   const approve = (post) => approveInternally(original.document, requestReview(original.document, post, now), now)
   const item = approve(candidate)
-  const other = approve({ ...candidate, id: "others", workspaceId: two.id })
+  const other = approve({ ...candidate, id: "others", workspaceId: two.id, history: [] })
   assert.equal(
     (await alice.write({ ...original.document, name: "Team", workspaces: [one, two], posts: [item, other] }, 0)).status,
     200

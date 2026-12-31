@@ -6,6 +6,20 @@ JPG, PNG, WebP, MP4 and WebM files can be up to 25 MB each. The browser keeps im
 
 Cancel stops an active transfer. Retry reuses the selected file. The library can retry a failed save without uploading the file again. Uploading the same bytes to the same client keeps the existing item, including its name, folder, tags, pin and alt text.
 
+## Import and refresh local files
+
+Open **Media** and choose **Import files**. In the local sandbox, owners, admins and editors can browse Google Drive or Google Photos, open a Dropbox folder, or connect a test source for OneDrive, Canva or Figma. The picker uses local copies. It never signs in to a provider or sends files to a cloud account.
+
+Choose **Add files** for photos, videos or exported designs. For Drive, Dropbox and OneDrive, **Add folder** reads files from a synced folder on this device. The picker saves the source names, relative folders and files for this workspace. Search by file or folder, select the items you need and choose **Import**. Only selected items appear in the media library.
+
+Filter the library by source, or search for a provider or original filename. Open a file and choose **View source** to see the current version. Use **Update source** and choose a revised file, or add the synced folder again. **Reimport** saves the new version as a separate library item. Review the copied alt text, folder and tags. Existing drafts, posts, templates and reports still use the previous file. An unchanged source version can only be imported once.
+
+## Edit photos
+
+Choose **Edit image** in the media menu or **Edit media** in a post. Crop, rotate, flip and adjust the framing. Zoom in to move an image along an edge that already fits the frame. Use **Adjust** for brightness, contrast and saturation. Add a filter, text or a sticker and check its size and position. The preview and export use the same framing and effects.
+
+Each photo has its own undo history while the editor stays open. Use Ctrl+Z or Command+Z to undo and add Shift to redo. **Save changes** applies all edited photos to the draft. **Apply to this photo** keeps only the selected photo’s changes. The editor creates JPEG copies and leaves the original files and saved post unchanged. Save the draft to keep its new attachments.
+
 ## Organize and reuse files
 
 Use **Organize** to move several files or add tags. Each selection belongs to one workspace. Leave the folder blank to keep existing folders. Choose **Remove from folders** to move files to the library root. If a file would exceed 20 tags, the entire selection stays unchanged.

@@ -2,18 +2,21 @@ import { Button } from "@buildkitgg/shadcn/button"
 import { SheetClose } from "@buildkitgg/shadcn/sheet"
 import { Check, Clock, History } from "lucide-react"
 import { useState } from "react"
-import { restoreWording } from "../application/draftRecovery"
+import { independentDraft } from "../application/draftRecovery"
 import { useOrganization } from "../context"
+import { changedFields } from "../domain/versionChanges"
 import { ApprovalHistory } from "./ApprovalHistory"
 import { CaptionChanges } from "./CaptionComparison"
 import { changedExcerpt } from "./reviewState"
 
 export function VersionHistory() {
-  const { draft, edit } = useOrganization()
+  const { draft, edit, data } = useOrganization()
 
   const [selected, select] = useState(0)
-  const previous = draft.history[selected]
-  const revision = draft.revision - selected - 1
+  const version = draft.history[selected]
+  const previous = version?.body
+  const details = version ? changedFields(version, draft, data) : []
+  const revision = version?.revision
 
   return (
     <>
@@ -22,7 +25,7 @@ export function VersionHistory() {
         <small aria-live="polite">
           {previous === undefined
             ? "Version " + draft.revision
-            : "Shared caption, version " + revision + " to " + draft.revision}
+            : "Compare version " + revision + " to " + draft.revision}
         </small>
       </div>
       {previous !== undefined ? (
@@ -48,6 +51,23 @@ export function VersionHistory() {
                 </p>
               </div>
             ))}
+            {details.length > 0 && (
+              <div className="grid gap-3 py-3">
+                <div className="grid grid-cols-2 gap-3 text-muted-foreground">
+                  <span>Version {revision}</span>
+                  <span>Version {draft.revision}</span>
+                </div>
+                {details.map(([name, was, is]) => (
+                  <div key={name} className="grid gap-1">
+                    <h3>{name}</h3>
+                    <div className="grid grid-cols-2 gap-3 wrap-anywhere">
+                      <p className="line-clamp-4 text-muted-foreground">{was}</p>
+                      <p className="line-clamp-4">{is}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <details>
               <summary className="cursor-pointer text-muted-foreground focus-visible:outline-ring">
                 Read both versions
@@ -68,7 +88,7 @@ export function VersionHistory() {
                 <small>{draft.status === "In review" ? "Waiting for approval" : draft.status}</small>
               </div>
             </div>
-            {draft.history.map((body, i) => (
+            {draft.history.map(({ body, revision: number }, i) => (
               <Button
                 key={i}
                 variant="ghost"
@@ -80,15 +100,21 @@ export function VersionHistory() {
                   <Check size={12} />
                 </span>
                 <span className="grid gap-1 min-w-0">
-                  <span>Version {draft.revision - i - 1}</span>
-                  <small className="truncate">{changedExcerpt(body, draft.body)}</small>
+                  <span>Version {number}</span>
+                  <small className="truncate">
+                    {body === draft.body
+                      ? changedFields(draft.history[i], draft, data)
+                          .map(([name]) => name)
+                          .join(", ") || "Same content"
+                      : changedExcerpt(body, draft.body)}
+                  </small>
                 </span>
               </Button>
             ))}
           </section>
           <p className="bg-secondary text-secondary-foreground rounded-lg py-3 px-4 flex items-center gap-3 text-[13px] min-h-[46px]">
             <History className="size-4 shrink-0" />
-            The new draft keeps your current media.
+            Restores this version’s content to a new draft. The original stays unchanged.
           </p>
         </>
       ) : (
@@ -106,7 +132,7 @@ export function VersionHistory() {
       <div className="mt-auto pt-5 border-t flex justify-end gap-3">
         <SheetClose render={<Button variant="outline" className="w-[86px]" />}>Cancel</SheetClose>
         {previous !== undefined && (
-          <Button className="w-40" onClick={() => edit(restoreWording(draft, previous))}>
+          <Button className="w-40" onClick={() => edit(independentDraft(version))}>
             Restore as draft
           </Button>
         )}

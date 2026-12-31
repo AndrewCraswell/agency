@@ -10,7 +10,7 @@ import { BatchReview } from "./BatchReview"
 import { ReviewWorkspace } from "./ReviewWorkspace"
 import { VersionHistory } from "./VersionHistory"
 
-export function Review() {
+export function Review({ parent }: { parent?: string } = {}) {
   const { id, go, draft, posts, nameOf, data } = useOrganization()
 
   if (id === "07.01") {
@@ -22,7 +22,7 @@ export function Review() {
   }
 
   if (id === "07.10") {
-    return <BatchReview />
+    return <BatchReview clientPreview={parent === "07.08"} />
   }
 
   if (id === "07.11") {

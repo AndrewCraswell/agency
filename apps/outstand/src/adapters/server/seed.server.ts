@@ -1,5 +1,6 @@
 import { record } from "../../application/recordActivity.ts"
-import { emptyOrganization, type Post, type Organization } from "../../domain/model.ts"
+import { cloudProvider } from "../../domain/cloudMedia.ts"
+import { postContent, emptyOrganization, type Post, type Organization } from "../../domain/model.ts"
 import { createPost, localDate, monday, newWorkspace, plusDays } from "../../domain/posts.ts"
 import { monthLabel } from "../../domain/reports.ts"
 import { reportSetting } from "../../domain/reportSettings.ts"
@@ -193,7 +194,11 @@ export function demoSeed() {
   brew.variants.reply = "Our 12 oz bag is $18. Which roast would you like to try?"
   brew.alt = "A glass of iced cold brew on a sunlit wooden table, with a long shadow stretching to the left."
   brew.variants.X = "Cold brew is back on Wednesday. Find it at all four cafés, poured over ice after an 18-hour steep."
-  brew.history = ["Cold brew is back at two cafés.", "Our summer menu is nearly here."]
+  brew.history = ["Cold brew is back at two cafés.", "Our summer menu is nearly here."].map((body, i) => ({
+    ...postContent.parse(brew),
+    body,
+    revision: 2 - i
+  }))
   brew.revision = 3
   brew.notes = [
     "We’ve updated the offer to include all four cafés.",
@@ -564,7 +569,9 @@ export function demoSeed() {
       tags: "Cold brew, How to",
       slug: "a-slower-way-to-brew"
     }
-    article.history = ["Steep the coffee overnight and serve over ice.", "Start with a coarse grind."]
+    article.history = ["Steep the coffee overnight and serve over ice.", "Start with a coarse grind."].map(
+      (body, i) => ({ ...postContent.parse(article), body, revision: 2 - i })
+    )
     article.revision = article.history.length + 1
     article.comments = [
       { author: "Maya Reyes", text: "Can you check the brewing time?", at: now.toISOString(), private: false },
@@ -608,7 +615,9 @@ export function demoSeed() {
       "\n\nEach morning starts at the sample table. Before she switches on the roaster, Ana tastes yesterday’s batch and writes down what changed as it cooled.\n\nA little cocoa, a hint of orange and a clean finish. Those are the notes she looks for in the first beans from Huila.\n\nStop by on Friday to taste two batches side by side and ask Ana how she chooses a roast."
   }
 
-  baristas.history = ["Meet Leo, the first one through the door.", "Meet the team at Northwind Coffee."]
+  baristas.history = ["Meet Leo, the first one through the door.", "Meet the team at Northwind Coffee."].map(
+    (body, i) => ({ ...postContent.parse(baristas), body, revision: 2 - i })
+  )
   baristas.revision = baristas.history.length + 1
   const revision = baristas.revision
 
@@ -806,12 +815,15 @@ export function demoSeed() {
     { name: "Ana Ortiz", role: "Reviewer", revision: 3 },
     { name: "Sam Lee", role: "Editor", revision: 3 }
   ]
-  summer.history = [summer.body.replace("6 AM", "7 AM"), "Longer days, earlier starts. Summer hours begin June 15."]
+  summer.history = [
+    summer.body.replace("6 AM", "7 AM"),
+    "Longer days, earlier starts. Summer hours begin June 15."
+  ].map((body, i) => ({ ...postContent.parse(summer), body, revision: 2 - i }))
   summer.revision = 3
   summer.previousApproval = Object.fromEntries(
     summer.channels.map((channel) => [
       channel,
-      { revision: 2, caption: summer.history[0], firstComment: "", mediaChanged: false }
+      { revision: 2, caption: summer.history[0].body, firstComment: "", mediaChanged: false }
     ])
   )
   summer.comments = [
@@ -1094,6 +1106,24 @@ export function demoSeed() {
   })
 
   const otherMedia = w.media.filter((m) => !summerMenu.some((p) => p.id === m.id))
+  northwind.cloudLibrary = {
+    connected: ["Google Drive", "Google Photos"],
+    files: summerMenu.flatMap(({ name, src, folder }, index) =>
+      src.endsWith(".jpg")
+        ? [
+            {
+              id: crypto.randomUUID(),
+              provider: cloudProvider.options[index % 2],
+              name: name + ".png",
+              folder,
+              version: 1,
+              src: src.replace(".jpg", ".png")
+            }
+          ]
+        : []
+    )
+  }
+
   const folders = ["Cafés", "Team", "Product shots"]
   w.media = [
     ...summerMenu,

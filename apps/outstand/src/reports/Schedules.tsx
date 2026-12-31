@@ -3,12 +3,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { toast } from "@buildkitgg/shadcn/toast"
 import { CalendarClock, Pause, Play } from "lucide-react"
 import { useState } from "react"
-import { setRecurrence } from "../application/reportRecurrence"
+import { nextDelivery, setRecurrence } from "../application/reportRecurrence"
 import { useOrganization } from "../context"
 import { enabled, reportSetting } from "../domain/reportSettings"
 
 export function Schedules({ draft }: { draft?: string }) {
-  const { data, queries, go, change, flush, nameOf } = useOrganization()
+  const { data, queries, go, change, flush, nameOf, now } = useOrganization()
   const [saving, wait] = useState(false)
   const [error, fail] = useState("")
   const [open, toggle] = useState(false)
@@ -78,6 +78,12 @@ export function Schedules({ draft }: { draft?: string }) {
               <p>
                 {running ? "Active" : "Paused"} / {data.preferences[reportSetting(r.id, "schedule")]}
               </p>
+              {running && (
+                <small className="block">
+                  Next run {nextDelivery(now, data.preferences[reportSetting(r.id, "schedule")], r.period)} at 9 AM
+                  Pacific
+                </small>
+              )}
               <small className="block">
                 {enabled(data, r.id, "reviewDelivery") ? "Review before sending" : "Automatic test delivery"}
                 {r.recipient && " to " + r.recipient}

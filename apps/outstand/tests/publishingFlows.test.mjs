@@ -122,7 +122,14 @@ await test("ad accounts, approval and paid results persist independently of the 
   const edit = { revision: ads.revision - 1, command: { action: "cancel", id: ads.campaigns[0].id } }
   await call("advertising", "POST", { workspaceId, edit }, {}, 409)
   await call("advertising", "POST", { workspaceId: "other" }, {}, 403)
-  assert.deepEqual((await read()).document.metrics, [])
+  const { document } = await read()
+  assert.deepEqual(document.metrics, [])
+  assert.equal(document.paidMetrics.length, 1)
+  await visit("09.01")
+  await expect(page.getByText("Paid link clicks", { exact: true })).toBeVisible()
+  await page.getByRole("tab", { name: "Boosted", exact: true }).press("Enter")
+  await expect(page.getByRole("heading", { name: "Boosted reach by day" })).toBeVisible()
+  await capture(page, "09.01-boosted")
 })
 
 await test("a saved ordered review routes the second approval to its named editor", async (t) => {
@@ -186,4 +193,67 @@ await test("maintenance queues reminders only for the named editors who still ne
       { timeout: 20000 }
     )
     .toEqual(["first@example.test"])
+})
+
+await test("restore opens an independent editable revision and leaves the source post intact", async (t) => {
+  const { workspaceId, read, seed, visit, page } = await session(t)
+  const post = createPost("Text", workspaceId, "New wording", "Doors open at eleven.")
+  post.channels = ["LinkedIn"]
+  post.revision = 2
+  post.history = [
+    {
+      ...post,
+      revision: 1,
+      title: "First version",
+      body: "Doors open at ten.",
+      variants: { LinkedIn: "Morning classes", "firstComment-LinkedIn": "Details below" }
+    }
+  ]
+  await seed([post], {})
+  await visit("07.04", post)
+  await expect(page.getByText("First version", { exact: true })).toBeVisible()
+  await capture(page, "07.04-compare")
+  await button(page, "Restore as draft").press("Enter")
+  await expect(page.getByLabel("Shared caption")).toHaveValue("Doors open at ten.")
+  await capture(page, "07.04-restored")
+  const posts = (await read()).document.posts
+  assert.equal(posts.find((p) => p.id === post.id).body, post.body)
+})
+
+await test("a role-based review rejects an impossible quorum and records an admin exception for one step", async (t) => {
+  const { workspaceId, call, read, root, seed, page, visit } = await session(t)
+  const post = createPost("Text", workspaceId, "Exhibition", "Free entry this weekend.")
+  post.channels = ["LinkedIn"]
+  const key = workspaceId + "approvalSteps"
+
+  const steps = [
+    { ...newStep(1), role: "Admins", hours: 4, name: "Director" },
+    { ...newStep(2), role: "Editors", condition: "Channels", matches: ["LinkedIn"], name: "Check wording" }
+  ]
+
+  const preferences = {
+    [key]: JSON.stringify(steps),
+    [workspaceId + "Approval workflow"]: "In order",
+    [workspaceId + "Applies to"]: "No channels"
+  }
+
+  await seed([post], preferences)
+  const state = await read()
+  const pending = requestReview(state.document, post, new Date())
+  assert.equal(pending.steps.length, 2)
+  const newPost = requestReview(state.document, { ...post, id: crypto.randomUUID() }, new Date())
+  await call(root, "PATCH", { posts: { prepend: [newPost] } }, { "If-Match": '"' + state.revision + '"' }, 400)
+  await visit("13.05")
+  await page.getByText(/1\s+Director/).click()
+  await expect(page.getByLabel("Approvers", { exact: true }).first()).toHaveValue("Admins")
+  await capture(page, "13.05-role")
+  await visit("06.03", post)
+  await page.getByText("Skip individual steps").click()
+  await page.getByRole("checkbox", { name: "Skip Check wording" }).check()
+  const start = button(page, "Start review")
+  await expect(start).toBeDisabled()
+  await page.getByLabel("Reason for skipping approval").fill("The director has the final text.")
+  await capture(page, "06.03-exception")
+  await start.press("Enter")
+  await expect.poll(async () => (await read()).document.posts[0].steps?.map((s) => s.name)).toEqual(["Director"])
 })

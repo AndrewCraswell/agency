@@ -365,6 +365,7 @@ export function SettingsView() {
                       <ReviewStep
                         key={i}
                         step={step}
+                        accounts={data.accounts.filter((a) => a.workspaceId === workspace.id)}
                         index={i}
                         delay={editorReminder}
                         demo={account.demo}

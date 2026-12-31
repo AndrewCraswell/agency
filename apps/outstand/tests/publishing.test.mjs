@@ -4,10 +4,19 @@ import { publicationIssue } from "../src/application/immediate.ts"
 import { replyToComment, approveBatch } from "../src/application/postTransitions.ts"
 import { savePost } from "../src/application/savePost.ts"
 import { paidResults, available, activate, changeAdvertising } from "../src/domain/advertising.ts"
-import { approveInternally, reminderRecipients, reviewChangeError, requestReview } from "../src/domain/approval.ts"
-import { newStep, stepsError } from "../src/domain/approvalSteps.ts"
+import {
+  approveInternally,
+  nextReminder,
+  reminderRecipients,
+  reviewChangeError,
+  requestReview
+} from "../src/domain/approval.ts"
+import { newStep, stepsError, stepDeadline, stepError } from "../src/domain/approvalSteps.ts"
+import { clientCopy } from "../src/domain/clientCopy.ts"
 import { emptyOrganization } from "../src/domain/model.ts"
+import { paidMetrics } from "../src/domain/paidMetrics.ts"
 import { newWorkspace, createPost } from "../src/domain/posts.ts"
+import { captureResults, measurementPeriod } from "../src/domain/reportSnapshot.ts"
 
 const now = new Date("2031-02-10T12:00:00.000Z")
 const a = "sue@example.test"
@@ -224,4 +233,121 @@ await test("boost approval binds the version, respects the client cap and starts
 
   assert.equal(available(cancelled, account.id, later + 100000000), 2000)
   assert.equal(paidResults(campaign, +now + 4 * 86400000).spend, 4500)
+})
+
+await test("role quorums, deadlines and exceptions apply only to matching labels and destinations", () => {
+  const { data, id, post } = studio()
+
+  const rules = [
+    {
+      ...newStep(1),
+      role: "Editors",
+      condition: "Channels",
+      matches: ["LinkedIn"],
+      rule: "At least",
+      count: 2,
+      hours: 4
+    },
+    { ...newStep(2), role: "Admins", condition: "Accounts", matches: ["local"], hours: 1 },
+    { ...newStep(3), condition: "Labels", matches: ["Video"] }
+  ]
+
+  const key = id + "approvalSteps"
+  data.preferences[key] = JSON.stringify(rules)
+  assert.equal(stepsError(data.preferences[key]), "")
+  assert.ok(stepsError(JSON.stringify([{ ...rules[0], count: 0 }])))
+  const first = requestReview(data, post, now)
+  assert.equal(first.steps.length, 2)
+  assert.equal(nextReminder(first, data), +now + 4 * 3600000)
+  const editor = { access: "Editor" }
+  const admin = { access: "Admin" }
+  assert.equal(approveInternally(data, first, now, a, admin), first)
+  const once = approveInternally(data, first, now, a, editor)
+  assert.deepEqual(reminderRecipients(once, data, [a, b]), [b])
+  assert.equal(approveInternally(data, once, now, a, editor), once)
+  const twice = approveInternally(data, once, new Date(+now + 1000), b, editor)
+  assert.equal(stepDeadline(twice), +now + 3601000)
+  assert.equal(approveInternally(data, twice, now, c, editor), twice)
+  assert.equal(approveInternally(data, twice, now, c, admin).status, "Approved")
+
+  const exception = requestReview(
+    data,
+    { ...post, skippedSteps: [0], reviewException: "Owner will check this copy." },
+    now
+  )
+
+  assert.equal(exception.steps.length, 1)
+  assert.ok(stepError(data, post, exception, editor))
+  assert.equal(stepError(data, post, exception, admin), "")
+  assert.ok(stepError(data, post, { ...exception, skippedSteps: [2] }, admin))
+})
+
+await test("pauses preserve billed days across months, paid clicks and cents reconcile and exports obey sections", async () => {
+  const { post, id, data } = studio()
+  post.status = "Published"
+  post.date = "2031-01-28T12:00"
+  const scope = { data, workspaceId: id, name: a, version: async () => "version", now: Date.parse("2031-01-31T18:00Z") }
+  const account = { action: "account", name: "Gallery", platform: "LinkedIn", limit: 30000, paused: false }
+  const created = await changeAdvertising({ revision: 0, accounts: [], campaigns: [] }, account, scope)
+  const ad = created.accounts[0].id
+  data.preferences[id + "Require approval for boosts"] = "no"
+
+  const book = await changeAdvertising(
+    created,
+    {
+      action: "request",
+      account: ad,
+      post: post.id,
+      revision: 1,
+      version: "version",
+      budget: 1001,
+      days: 3,
+      audience: "Local"
+    },
+    scope
+  )
+
+  const paused = await changeAdvertising(
+    book,
+    { ...account, id: ad, paused: true },
+    { ...scope, now: scope.now + 3600000 }
+  )
+
+  const resumed = await changeAdvertising(
+    paused,
+    { ...account, id: ad },
+    { ...scope, now: Date.parse("2031-03-02T18:00Z") }
+  )
+
+  const end = Date.parse("2031-03-06T18:00Z")
+  const rows = paidMetrics(data, id, resumed, end)
+  assert.equal(rows.length, 2)
+  assert.equal(
+    rows.reduce((total, r) => total + r.clicks, 0),
+    20
+  )
+  assert.deepEqual(measurementPeriod([post], rows, "February 2031").metrics, [])
+  data.paidMetrics = rows
+  const snapshot = captureResults(data, id, "March 2031", new Date(end).toISOString(), "January 2031")
+  assert.equal(snapshot.paid.spendUsd, 6.68)
+  assert.equal(snapshot.previous.paid.spendUsd, 3.33)
+  assert.equal(snapshot.reach + snapshot.previous.reach, 2002)
+  assert.equal(snapshot.priorPeriod, "January 2031")
+
+  const report = {
+    id: "report",
+    workspaceId: id,
+    sections: ["Reach", "Clicks"],
+    period: "March 2031",
+    title: "March",
+    body: "",
+    snapshot
+  }
+
+  const copy = clientCopy(data, report)
+  assert.ok(copy.metrics[0].detail.includes("January 2031"))
+  const paid = copy.groups.find((g) => g.title === "Boost spend")
+  assert.ok(paid.rows.some((row) => row.label === "Paid link clicks" && row.value === "14"))
+  data.preferences["boost-report"] = "off"
+  assert.ok(!clientCopy(data, report).groups.some((group) => group.title === "Boost spend"))
 })

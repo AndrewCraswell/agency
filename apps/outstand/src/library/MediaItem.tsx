@@ -5,11 +5,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from "@buildkitgg/shadcn/dropdown-menu"
+import { toast } from "@buildkitgg/shadcn/toast"
 import { Download, Ellipsis, Pin, PinOff, Play, Pencil, FolderOpen, Plus } from "lucide-react"
 import { useState } from "react"
 import type { Asset } from "../adapters/upload"
 import { togglePinned } from "../application/library"
 import { useOrganization } from "../context"
+import { canSchedule } from "../domain/identity"
 import { isVideoSource, videoThumbnail } from "../domain/media"
 import { createPost } from "../domain/posts"
 import { MediaDetails } from "./MediaDetails"
@@ -25,8 +27,9 @@ export function formatOf(m: Asset) {
   )
 }
 
-export function MediaItem({ image, grid }: { image: Asset; grid: boolean }) {
-  const { change, data, nameOf, edit } = useOrganization()
+export function MediaItem({ image, grid, mixed }: { image: Asset; grid: boolean; mixed: boolean }) {
+  const { change, account, nameOf, edit } = useOrganization()
+  const canEdit = canSchedule(account.session)
   const [details, show] = useState(false)
   const video = isVideoSource(image.src)
 
@@ -51,11 +54,28 @@ export function MediaItem({ image, grid }: { image: Asset; grid: boolean }) {
 
   function pin() {
     change((w) => togglePinned(w, image.id))
+
+    const toastId = toast.add({
+      title: image.pinned ? "Unpinned " + image.name : "Pinned " + image.name,
+      actionProps: {
+        children: "Undo",
+        onClick() {
+          change((w) => {
+            const item = w.media.find((asset) => asset.id === image.id && asset.workspaceId === image.workspaceId)
+
+            if (item) {
+              item.pinned = image.pinned
+            }
+          })
+          toast.close(toastId)
+        }
+      }
+    })
   }
 
   return (
     <article className={grid ? "grid min-w-0 gap-[14px] group" : "flex gap-4 items-center py-3 group"}>
-      <div className="relative">
+      <div className="relative shrink-0">
         <Button
           variant="ghost"
           aria-label={"View " + image.name}
@@ -94,19 +114,21 @@ export function MediaItem({ image, grid }: { image: Asset; grid: boolean }) {
             />
           )}
         </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-pressed={image.pinned}
-          aria-label={"Pin " + image.name}
-          className={
-            "absolute top-3 right-3 text-primary shadow-none motion-safe:transition-opacity " +
-            (!image.pinned ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100" : "")
-          }
-          onClick={pin}
-        >
-          <Pin />
-        </Button>
+        {canEdit && grid && (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-pressed={image.pinned}
+            aria-label={"Pin " + image.name}
+            className={
+              "absolute top-3 right-3 text-primary shadow-none motion-safe:transition-opacity " +
+              (!image.pinned ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100" : "")
+            }
+            onClick={pin}
+          >
+            <Pin />
+          </Button>
+        )}
       </div>
       <div className="flex items-start gap-2 min-w-0 grow">
         <div className="grow grid gap-1 min-w-0">
@@ -114,13 +136,18 @@ export function MediaItem({ image, grid }: { image: Asset; grid: boolean }) {
             {image.name}
           </h3>
           <small className="flex items-center gap-2 whitespace-nowrap min-w-0">
-            {!data.selected && (
+            {mixed && (
               <span className="truncate" title={nameOf(image.workspaceId)}>
                 {nameOf(image.workspaceId)}
               </span>
             )}
             <span>{format}</span>
             <span className="shrink-0">{size}</span>
+            {!grid && image.origin && (
+              <span className="truncate">
+                {image.origin.provider} / v{image.origin.version}
+              </span>
+            )}
           </small>
         </div>
         <DropdownMenu>
@@ -134,7 +161,7 @@ export function MediaItem({ image, grid }: { image: Asset; grid: boolean }) {
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => show(true)}>
               <FolderOpen />
-              Edit details
+              {canEdit ? "Edit details" : "View details"}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => start(false)}>
               <Plus />
@@ -144,10 +171,12 @@ export function MediaItem({ image, grid }: { image: Asset; grid: boolean }) {
               <Pencil />
               {video ? "Edit video" : "Edit image"}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={pin}>
-              {image.pinned ? <PinOff /> : <Pin />}
-              {image.pinned ? "Unpin" : "Pin"}
-            </DropdownMenuItem>
+            {canEdit && (
+              <DropdownMenuItem onClick={pin}>
+                {image.pinned ? <PinOff /> : <Pin />}
+                {image.pinned ? "Unpin" : "Pin"}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               render={<a href={image.src} aria-label={"Download " + image.name} download={image.name} />}
             >

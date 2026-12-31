@@ -1751,6 +1751,7 @@ await test("share a frozen May report, download its PDF and revoke access for an
   assert.equal("recipient" in report, false)
   assert.equal(JSON.stringify(report).includes("@northwindcoffee"), false)
   await other.getByText("18 of 18", { exact: true }).waitFor()
+  await capture(other, "09.12-visitor")
   const download = other.waitForEvent("download")
   await button(other, "Download PDF").click()
   const file = await download
