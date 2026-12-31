@@ -144,22 +144,27 @@ await test("a saved ordered review routes the second approval to its named edito
   await capture(page, "13.05-steps")
   await button(page, "Save changes").click()
   await page.getByText("Changes saved", { exact: true }).first().waitFor()
-  assert.ok((await read()).document.preferences[workspaceId + "approvalSteps"])
+  const settings = await read()
+  assert.ok(settings.document.preferences[workspaceId + "approvalSteps"])
   await visit("06.03", post)
   await capture(page, "06.03-steps")
   await button(page, "Start review").click()
+  const approve = button(page, "Approve step")
+  await expect(approve).toBeEnabled()
   await capture(page, "07.02-first")
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok()),
-    button(page, "Approve step").press("Enter")
-  ])
-  await page.getByText("Final wording", { exact: true }).first().waitFor()
-  await expect(button(page, "Approve step")).toBeDisabled()
+  await approve.press("Enter")
+  const next = page.getByText("Final wording", { exact: true }).first()
+  await expect(next).toBeVisible()
+  await expect
+    .poll(async () => (await read()).document.posts.find((p) => p.id === post.id))
+    .toMatchObject({
+      status: "In review",
+      steps: [{ votes: [settings.email] }, { editors: "editor@example.test", votes: [] }]
+    })
+  await page.reload()
+  await expect(next).toBeVisible()
+  await expect(approve).toBeDisabled()
   await capture(page, "07.02-steps")
-  const saved = (await read()).document.posts[0]
-  assert.equal(saved.status, "In review")
-  assert.equal(saved.steps[0].votes.length, 1)
-  assert.deepEqual(saved.steps[1].votes, [])
 })
 
 await test("maintenance queues reminders only for the named editors who still need to vote", async () => {
