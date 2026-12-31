@@ -1,3 +1,4 @@
+import { targetLabel } from "../domain/clientCopy"
 import { comparison, previousMonthLabel, totals } from "../domain/reports"
 import { enabled, sectionsFor, reportSetting } from "../domain/reportSettings"
 import { reportDelivery } from "../domain/reportSnapshot"
@@ -67,17 +68,23 @@ export function ReportReader() {
             <div className="flex justify-between gap-2">
               {sections.map((label) => {
                 const baseline = prior[label]
+                const target = targetLabel(data, report.id, label)
 
                 return (
                   <div className="grid gap-2" key={label}>
                     <span>{label}</span>
                     <strong className="text-2xl">{amounts[label].toLocaleString()}</strong>
+                    {target && <span>{target}</span>}
                     {baseline !== undefined && <span>{comparison(amounts[label], baseline)}</span>}
                   </div>
                 )
               })}
             </div>
-            {previous && <p>Compared with posts published in {previousMonthLabel(report.period)}.</p>}
+            {previous && (
+              <p>
+                Compared with posts published in {report.snapshot?.priorPeriod ?? previousMonthLabel(report.period)}.
+              </p>
+            )}
             {report.snapshot?.capturedAt && (
               <p>Results saved {new Date(report.snapshot.capturedAt).toLocaleDateString()}.</p>
             )}

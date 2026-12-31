@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { expect, test } from "@playwright/test"
 import catalog from "../src/catalog.json" with { type: "json" }
+import { checkAccessibility } from "./accessibility.mjs"
 import { capture, openView, requireSandbox } from "./view.mjs"
 
 const sample = JSON.parse(readFileSync(new URL("./visual/sample.json", import.meta.url), "utf8"))
@@ -91,6 +92,7 @@ function checkView(id, name, viewport) {
       await expect(page).toHaveScreenshot(name + ".png")
 
       await capture(page, name)
+      await checkAccessibility(page)
 
       expect(errors).toEqual([])
     } finally {

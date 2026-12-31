@@ -8,7 +8,7 @@ const tools = [
   { Icon: Type, label: "Text" },
   { Icon: Palette, label: "Brand" },
   { Icon: Sticker, label: "Stickers" },
-  { Icon: Sparkles, label: "AI tools" }
+  { Icon: Sparkles, label: "Quick edits" }
 ]
 
 type MediaToolsProps = {

@@ -33,14 +33,22 @@ export function DestinationList({ options, ids, choose, busy, locations }: Desti
           aria-label="Find an account or location"
           placeholder="Search by name or location"
           value={query}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && query) {
+              event.preventDefault()
+              event.stopPropagation()
+              search("")
+            }
+          }}
           onChange={(e) => search(e.target.value)}
         />
       )}
-      <div className="max-h-[312px] overflow-y-auto rounded-lg border divide-y">
+      <fieldset
+        aria-label={locations ? "Business locations" : "Accounts to connect"}
+        className="max-h-[312px] overflow-y-auto rounded-lg border divide-y"
+      >
         {!items.length && (
-          <p aria-live="polite" className="p-4 text-muted-foreground">
-            No matches. Try a different name or location.
-          </p>
+          <output className="block p-4 text-muted-foreground">No matches. Try a different name or location.</output>
         )}
         {items.map((o) => (
           <Label
@@ -68,7 +76,7 @@ export function DestinationList({ options, ids, choose, busy, locations }: Desti
             )}
           </Label>
         ))}
-      </div>
+      </fieldset>
       {ids.length >= 25 && <small aria-live="polite">You can connect up to 25 accounts at once.</small>}
     </>
   )

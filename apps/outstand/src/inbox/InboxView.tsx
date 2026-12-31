@@ -9,6 +9,7 @@ import { useOrganization } from "../context"
 import { plusDays, monday } from "../domain/posts"
 import { WorkspaceHome } from "../today/WorkspaceHome"
 import { EmptyState } from "../ui/EmptyState"
+import { ResultPages } from "../ui/ResultPages"
 import { Conversation } from "./Conversation"
 import { ConversationFilters } from "./ConversationFilters"
 import { ConversationRow } from "./ConversationRow"
@@ -213,15 +214,31 @@ export function InboxView() {
           </div>
         </div>
         <div className="grid content-start gap-[5px] overflow-y-auto px-2 pb-2 [&::-webkit-scrollbar]:w-1" key={state}>
-          {chats.map((c) => (
-            <ConversationRow
-              key={c.id}
-              chat={c}
-              active={current === c}
-              reveal={selected === c.id && (requested?.id === c.id || id === "08.02")}
-              onSelect={() => choose(c)}
-            />
-          ))}
+          <ResultPages
+            items={chats}
+            key={JSON.stringify([filter, query])}
+            label="Conversation pages"
+            active={current}
+            onPageChange={(first) => {
+              set(first.id)
+
+              if (conversationId) {
+                go(page, null, true)
+              }
+            }}
+          >
+            {(items) =>
+              items.map((c) => (
+                <ConversationRow
+                  key={c.id}
+                  chat={c}
+                  active={current === c}
+                  reveal={selected === c.id && (requested?.id === c.id || id === "08.02")}
+                  onSelect={() => choose(c)}
+                />
+              ))
+            }
+          </ResultPages>
         </div>
       </section>
       {current ? (

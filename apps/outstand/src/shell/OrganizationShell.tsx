@@ -21,7 +21,7 @@ import { useOrganization } from "../context"
 import { Notifications } from "../inbox/Notifications"
 import { canOpen } from "../organization/access"
 import { Week } from "../planner/Week"
-import { Face } from "../ui/Face"
+import { Face, ProfileAvatar } from "../ui/Face"
 import { AccountMenu } from "./AccountMenu"
 import { Content } from "./Content"
 import { sidebarSize, nav, navigationFor } from "./navigation"
@@ -218,7 +218,7 @@ export function OrganizationShell() {
                     size="lg"
                     className="h-[47px] gap-3 px-[11px] [&_[data-slot=avatar-fallback]]:bg-secondary [&_[data-slot=avatar-fallback]]:text-secondary-foreground [&_[data-slot=avatar-fallback]]:font-bold"
                   >
-                    <Face name={data.displayName} large />
+                    <ProfileAvatar name={data.displayName} />
                     {!narrow && (
                       <span className="flex-1 truncate">
                         <b className="font-semibold">{data.displayName}</b>
@@ -267,7 +267,7 @@ export function OrganizationShell() {
           <SidebarTrigger className="min-[1281px]:-order-1 max-md:-order-1 md:max-[1281px]:text-muted-foreground" />
           <div className="grow" />
           {withWeek && <Week offset={weekOffset} move={changeWeek} />}
-          <output className="text-muted-foreground inline-flex items-center gap-2 text-xs">
+          <output aria-atomic="true" className="text-muted-foreground inline-flex items-center gap-2 text-xs">
             {status === "Saving…" && (
               <>
                 <span

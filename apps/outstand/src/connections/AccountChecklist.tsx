@@ -45,6 +45,11 @@ export function AccountChecklist({
   const complete = count > 0 && count === rows.length
   const later = paused && !complete
   useEffect(() => {
+    if (complete && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true })
+    }
+  }, [complete])
+  useEffect(() => {
     if (!initiated.current || !rows.some((row) => row.platform === initiated.current && row.connected)) {
       return
     }
@@ -96,7 +101,7 @@ export function AccountChecklist({
         <h1
           ref={heading}
           tabIndex={-1}
-          className="text-[22px] leading-[29px] sm:text-[29px] sm:leading-[39px] tracking-[-0.025em]"
+          className="outline-none text-[22px] leading-[29px] sm:text-[29px] sm:leading-[39px] tracking-[-0.025em]"
           aria-live="polite"
         >
           {later ? "You can finish later" : title}

@@ -36,9 +36,9 @@ export function BlogSites() {
 
   return (
     <section className="space-y-7 pt-[11px]">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <h2 className="grow text-[19px] font-bold pt-3">Connected sites</h2>
-        <Badge className="w-[148px] rounded-md h-6 mr-[15%]" variant="secondary">
+        <Badge className="w-[148px] rounded-md h-6 lg:mr-[15%]" variant="secondary">
           {connected.length} connected {connected.length === 1 ? "site" : "sites"}
         </Badge>
         <Button className="w-56 text-[13px]" onClick={() => create("Article")}>
@@ -52,9 +52,9 @@ export function BlogSites() {
           {...searchMatch(site.id === highlighted)}
           className="min-h-[108px] justify-center py-[19px] data-[state=selected]:ring-primary"
         >
-          <CardContent className="flex flex-row gap-5 items-center pl-5 pr-[25px] py-2">
+          <CardContent className="flex flex-row max-sm:flex-wrap gap-5 max-sm:gap-3 items-center pl-5 pr-[25px] py-2">
             <ProviderIcon platform={site.platform} />
-            <div className="grow grid gap-2">
+            <div className="grow min-w-0 grid gap-2 wrap-anywhere">
               <h3 className="text-[17px] font-semibold">
                 {data.posts.find(
                   (p) => p.workspaceId === workspace.id && p.channels.includes(site.platform) && p.variants.blog
@@ -64,12 +64,13 @@ export function BlogSites() {
                 {data.preferences[site.platform + "-site-" + workspace.id] || workspace.site || site.platform}
               </p>
             </div>
-            <Badge className="w-20 mr-[8%] h-6 rounded-md" variant="secondary">
+            <Badge className="w-20 lg:mr-[8%] h-6 rounded-md" variant="secondary">
               {site.state}
             </Badge>
             <Button
               className="w-33 text-[13px]"
               variant="outline"
+              aria-label={"Manage " + site.platform + " site"}
               onClick={() => go(providers.find((p) => p.platform === site.platform)?.route ?? "05.01")}
             >
               Manage
@@ -78,22 +79,31 @@ export function BlogSites() {
         </Card>
       ))}
       <h2 className="pt-9 mb-[34px] text-xl font-bold">Connect a blog</h2>
-      <div className="grid grid-cols-2 gap-[18px]">
-        {providers.map((p) => (
-          <Card key={p.platform}>
-            <CardContent className="flex flex-row items-start gap-[18px] min-h-[91px] px-[19px]">
-              <ProviderIcon platform={p.platform} />
-              <div className="grow grid gap-3">
-                <h3 className="text-[17px] font-bold">{p.platform}</h3>
-                <p className="text-muted-foreground">{p.detail}</p>
-              </div>
-              <Button variant="outline" className="w-33 mt-6 text-[13px]" onClick={() => go(p.route)}>
-                <Plus />
-                <span className="grow">Connect</span>
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid lg:grid-cols-2 gap-[18px]">
+        {providers.map((p) => {
+          const saved = data.preferences[p.platform + "-site-" + workspace.id]
+
+          return (
+            <Card key={p.platform}>
+              <CardContent className="flex flex-row max-sm:flex-wrap items-start gap-[18px] min-h-[91px] px-[19px]">
+                <ProviderIcon platform={p.platform} />
+                <div className="grow min-w-0 grid gap-3 wrap-anywhere">
+                  <h3 className="text-[17px] font-bold">{p.platform}</h3>
+                  <p className="text-muted-foreground">{saved ? "Saved address — " + saved : p.detail}</p>
+                </div>
+                <Button
+                  variant="outline"
+                  aria-label={saved ? "Edit " + p.platform + " address" : "Connect " + p.platform}
+                  className="w-33 sm:mt-6 text-[13px]"
+                  onClick={() => go(p.route)}
+                >
+                  {saved ? <PenLine /> : <Plus />}
+                  <span className="grow">{saved ? "Edit address" : "Connect"}</span>
+                </Button>
+              </CardContent>
+            </Card>
+          )
+        })}
       </div>
       <p className="text-muted-foreground pt-5 text-xs">
         You can prepare articles here. Direct publishing to blog sites is off.

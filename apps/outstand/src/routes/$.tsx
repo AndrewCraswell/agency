@@ -6,11 +6,16 @@ import { screenFor } from "../layout"
 import { OrganizationApp } from "../OrganizationApp"
 import { Recovery } from "../Recovery"
 import { SharedReport } from "../reports/SharedReport"
+import { AgencyDemo } from "../shell/AgencyDemo"
 
 export const Route = createFileRoute("/$")({ component: Page })
 
 function Page() {
   const { _splat } = Route.useParams()
+
+  if (import.meta.env.DEV && _splat === "demo") {
+    return <AgencyDemo />
+  }
 
   if (_splat === "guest") {
     return <GuestReview />

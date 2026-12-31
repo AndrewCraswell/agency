@@ -92,7 +92,7 @@ export function AccountMenu({ trigger, collapsed = false }: { trigger: ReactElem
           <>
             <DropdownMenuItem onClick={switchSample}>
               <ArrowLeftRight />
-              {account.preview ? "Return to original sample" : "Open separate sample"}
+              {account.preview ? "Return to original sample" : "Explore six months of work"}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => leave("/register")}>
               <UserPlus />

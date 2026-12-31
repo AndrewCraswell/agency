@@ -18,6 +18,10 @@ export async function emailAvailable() {
   return z.object({ email: z.boolean() }).parse(await readJson(await fetch("/api/auth-status"))).email
 }
 
+export function openAgencyDemo(signal: AbortSignal) {
+  return fetch("/api/sample?open=agency", { method: "POST", signal })
+}
+
 export async function switchSampleOrganization() {
   return (await fetch("/api/sample", { method: "POST" })).ok
 }

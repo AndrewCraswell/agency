@@ -95,8 +95,8 @@ export function PostPopover({ post, initial = false, trigger, calendar }: PostPo
         alignOffset={today ? 0 : -7}
         sideOffset={today ? previewGap : ({ anchor }) => (anchor.width < 128 ? 14 : 16)}
         ref={content}
-        initialFocus={today ? false : content}
-        tabIndex={today ? undefined : -1}
+        initialFocus={content}
+        tabIndex={-1}
         onKeyDown={(event) => {
           if (!browse || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) {
             return

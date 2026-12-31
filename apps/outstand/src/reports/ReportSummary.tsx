@@ -1,29 +1,15 @@
-import { comparison, previousMonthLabel, totals } from "../domain/reports"
-import { reportSetting, sectionsFor, measureLabel } from "../domain/reportSettings"
-import { reportDelivery } from "../domain/reportSnapshot"
+import { comparison } from "../domain/reports"
+import { sectionsFor, measureLabel } from "../domain/reportSettings"
+import { useReportMonth } from "./ReportPages"
 import { useReportPosts } from "./ReportPosts"
-import { useReportContext } from "./useReportContext"
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 })
 
 export function ReportSummary() {
-  const {
-    report,
-    queries: { reportMetrics },
-    data
-  } = useReportContext()
-
-  const month = report.period.split(" ")[0]
+  const { report, month, previous, previousMonth, summary, present, delivery, notes } = useReportMonth()
   const ranked = useReportPosts()
   const cover = ranked.find((p) => p.media)?.media
-  const summary = report.snapshot ?? totals(reportMetrics)
-
-  const previous =
-    data.preferences[reportSetting(report.id, "compare")] !== "off" ? report.snapshot?.previous : undefined
-
-  const results =
-    data.preferences[reportSetting(report.id, "deliveryNotes")] !== "off" ? reportDelivery(data, report) : undefined
-
+  const results = notes ? delivery : undefined
   const article = results?.rows.find((r) => r.name === "Blog articles" || r.name === "Blog article")
   const fields = { Reach: "reach", Engagements: "engagements", Clicks: "clicks", Followers: "followers" } as const
 
@@ -69,7 +55,7 @@ export function ReportSummary() {
         )}
       </section>
       <section className="px-10">
-        {report.snapshot || reportMetrics.length ? (
+        {present ? (
           <div className="flex divide-x pt-10 pb-[37px] min-h-[174px] border-b">
             {sectionsFor(report).map((label) => {
               const key = fields[label],
@@ -84,9 +70,9 @@ export function ReportSummary() {
                   </strong>
                   {prior !== undefined && (
                     <span className={value >= prior ? "text-[13px] text-primary" : "text-[13px] text-muted-foreground"}>
-                      {key === "followers"
+                      {key === "followers" && !previousMonth.includes(" ")
                         ? (value - prior).toLocaleString("en-US", { signDisplay: "exceptZero" }) + " in " + month
-                        : comparison(value, prior) + " vs " + previousMonthLabel(report.period).split(" ")[0]}
+                        : comparison(value, prior) + " vs " + previousMonth}
                     </span>
                   )}
                 </div>

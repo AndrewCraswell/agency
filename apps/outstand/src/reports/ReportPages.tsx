@@ -3,14 +3,14 @@ import { Progress } from "@buildkitgg/shadcn/progress"
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 import { comparison, dailyReach, previousMonthLabel, totals } from "../domain/reports"
 import { enabled, sectionsFor, reportSetting, measureLabel, measures } from "../domain/reportSettings"
-import { measurementPeriod, reportDelivery } from "../domain/reportSnapshot"
+import { comparisonPeriod, measurementPeriod, reportDelivery } from "../domain/reportSnapshot"
 import { ReportPosts, useReportPosts } from "./ReportPosts"
 import { useReportContext } from "./useReportContext"
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 })
 const eyebrow = "text-[11px] uppercase font-semibold tracking-widest text-[#964b2b] dark:text-orange-300"
 
-function useMonth() {
+export function useReportMonth() {
   const {
     report,
     queries: { posts, reportMetrics, metrics, reports },
@@ -21,7 +21,7 @@ function useMonth() {
 
   const previousPeriod =
     report.snapshot?.priorPeriod ??
-    previousMonthLabel(report.period, Number(data.preferences[reportSetting(report.id, "comparisonMonths")]) || 1)
+    comparisonPeriod(report.period, data.preferences[reportSetting(report.id, "comparisonMonths")])
 
   const previousMonth =
     previousPeriod === previousMonthLabel(report.period) ? previousPeriod.split(" ")[0] : previousPeriod
@@ -63,7 +63,7 @@ function useMonth() {
 
 export function ReportHighlights() {
   const { report, month, previousMonth, previousPeriod, before, rows, reportMetrics, summary, present, next } =
-    useMonth()
+    useReportMonth()
 
   const ranked = useReportPosts()
   const daily = report.snapshot?.dailyReach ?? dailyReach(reportMetrics, report.period)
@@ -207,7 +207,7 @@ export function ReportHighlights() {
 
 export function EditorialPage() {
   const { data } = useReportContext()
-  const { report, month, previousMonth, previous, summary, present, delivery, notes, next } = useMonth()
+  const { report, month, previousMonth, previous, summary, present, delivery, notes, next } = useReportMonth()
   const sections = sectionsFor(report)
   const goal = Number(data.preferences[reportSetting(report.id, "target")])
   const primary = measures.find((m) => m === data.preferences[reportSetting(report.id, "goal")]) ?? "Clicks"

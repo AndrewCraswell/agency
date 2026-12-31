@@ -51,7 +51,7 @@ function PhotoPreview({ photo, settings }: { photo: Asset; settings: MediaEdits 
 function PhotoEditor() {
   const { go } = useOrganization()
   const [index, select] = useState(0)
-  const [tool, choose] = useState("AI tools")
+  const [tool, choose] = useState("Quick edits")
 
   const { current, photos, busy, settings, revise, canUndo, canRedo, undo, redo, reset, editor, apply } =
     usePhotoEdits(index)

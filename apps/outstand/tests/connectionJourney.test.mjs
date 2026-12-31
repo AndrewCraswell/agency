@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { chromium, expect } from "@playwright/test"
+import { accountActivity } from "../src/connections/health.ts"
 import { capture, openView, requireSandbox, sandbox } from "./view.mjs"
 
 await requireSandbox()
@@ -20,6 +21,74 @@ async function start(t) {
 
   return page
 }
+
+await test("the account alert counts distinct held posts and ignores other clients and outdated deliveries", () => {
+  const accounts = ["Instagram", "Facebook"].map((platform) => ({ platform, id: platform, workspaceId: "coffee" }))
+
+  const post = {
+    channels: ["Instagram", "Facebook"],
+    revision: 2,
+    workspaceId: "coffee",
+    variants: {},
+    status: "On hold"
+  }
+
+  const activity = accountActivity(
+    [
+      { ...post, id: "both" },
+      { ...post, id: "other", workspaceId: "books" },
+      { ...post, id: "partial", delivery: { Facebook: { revision: 2, status: "Published" } } },
+      { ...post, id: "old", status: "Draft", delivery: { Instagram: { revision: 1, status: "On hold" } } }
+    ],
+    accounts,
+    accounts,
+    "coffee"
+  )
+
+  assert.equal(activity.held, 2)
+  assert.equal(activity.label("Instagram"), "2 on hold")
+  assert.equal(activity.label("Facebook"), "1 on hold")
+})
+
+await test("account menus retain the chosen platform on a narrow viewport", async (t) => {
+  const page = await start(t)
+  await openView(page, "11.01", narrow)
+  const table = page.getByRole("table", { name: "Social accounts" })
+  await expect(table).toBeVisible()
+  assert.ok(await table.evaluate((element) => element.scrollWidth <= element.clientWidth))
+  await capture(page, "11.01-narrow")
+  await table
+    .getByRole("button", { name: /^Manage Instagram for / })
+    .first()
+    .press("Enter")
+  await page.getByRole("menuitem", { name: "Request access" }).press("Enter")
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("button", { name: /^Remove / })).toHaveCount(1)
+  await button(dialog, "Remove Instagram").press("Enter")
+  await expect(button(dialog, "Undo")).toBeFocused()
+  await button(dialog, "Undo").press("Enter")
+  await expect(button(dialog, "Remove Instagram")).toBeVisible()
+})
+
+await test("a corrected Shopify domain is saved and available to edit after refresh", async (t) => {
+  const page = await start(t)
+  await openView(page, "05.03", laptop)
+  const domain = page.getByRole("textbox", { name: "Store domain" })
+  await domain.fill("example.org")
+  await expect(domain).toHaveAttribute("aria-invalid", "true")
+  await expect(button(page, "Save site address")).toBeDisabled()
+  await capture(page, "05.03-invalid")
+  const address = "forest-mill.myshopify.com"
+  await domain.fill(address)
+  await domain.press("Enter")
+  await page.locator('[data-page="05.01"]').waitFor()
+  await page.reload()
+  const edit = button(page, "Edit Shopify address")
+  await expect(edit).toBeVisible()
+  await capture(page, "05.01-address")
+  await edit.press("Enter")
+  await expect(domain).toHaveValue(address)
+})
 
 await test("setup keeps the invitation draft across steps and offers undo from the keyboard", async (t) => {
   const page = await start(t)

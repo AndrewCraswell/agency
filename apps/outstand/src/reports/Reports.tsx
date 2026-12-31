@@ -123,7 +123,7 @@ export function Reports() {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <div className="w-[218px]">
+        <div className="w-[218px] max-w-full">
           <PeriodPicker
             label="Posts published in"
             value={selected ?? "All dates"}
@@ -147,9 +147,9 @@ export function Reports() {
           Export results
         </Button>
       </div>
-      <div className="flex justify-between items-center border-b pb-2 pt-1.5">
+      <div className="flex flex-wrap gap-y-2 justify-between items-center border-b pb-2 pt-1.5">
         <Tabs value={section} onValueChange={(page) => go(page)}>
-          <TabsList aria-label="Performance views" variant="line" className="p-0 gap-[61px]">
+          <TabsList aria-label="Performance views" variant="line" className="p-0 gap-4 xl:gap-[61px]">
             {titles.map(([dest, name]) => (
               <TabsTrigger
                 key={dest}
@@ -194,9 +194,9 @@ export function Reports() {
         )}
       </div>
       {selected && metrics.length > 0 && !listing && chooseHistory && (
-        <div className="flex items-center gap-3 text-muted-foreground text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-muted-foreground text-sm">
           {period.history.length > 0 && (
-            <label className="flex items-center gap-3">
+            <label className="flex flex-wrap items-center gap-3">
               Compare with
               <NativeSelect
                 aria-label="Comparison month"

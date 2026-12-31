@@ -54,7 +54,12 @@ export function RequestDraft(props: RequestDraftProps) {
       className="connection-surface max-h-[calc(100svh-2rem)] sm:max-w-[560px] gap-0 p-0 grid-rows-[auto_minmax(0,1fr)_auto]"
     >
       <DialogHeader className="px-6 pt-5 pr-12 pb-4">
-        <DialogTitle tabIndex={-1} ref={heading} className="text-base leading-5 font-semibold outline-none">
+        <DialogTitle
+          aria-live="polite"
+          tabIndex={-1}
+          ref={heading}
+          className="text-base leading-5 font-semibold outline-none"
+        >
           {issued ? "Your connect link is ready" : "Ask the client to connect"}
         </DialogTitle>
         <DialogDescription className="text-[13px]">
@@ -148,7 +153,7 @@ function RequestEditor({ platforms, service, onChange, onBack, draft, connected 
             <Input
               type="email"
               id="client-email"
-              className={onBack ? "h-8 pl-8 text-[13px]" : "h-10 pr-10 bg-background"}
+              className={onBack ? "h-8 pl-8 md:text-[13px]" : "h-10 pr-10 bg-background"}
               autoComplete="off"
               placeholder="name@example.com"
               readOnly={locked}
@@ -224,9 +229,9 @@ function RequestEditor({ platforms, service, onChange, onBack, draft, connected 
             <div className="grid gap-1.5">
               {account.demo && (
                 <>
-                  <strong className="text-[13px]">Client link</strong>
+                  <span className="text-[13px] font-medium">Client link</span>
                   <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-2 grow text-[13px] text-muted-foreground rounded-lg bg-muted px-2.5 h-8">
+                    <div className="flex items-center min-w-0 gap-2 grow text-[13px] text-muted-foreground rounded-lg border px-2.5 h-8">
                       <Link size={15} aria-hidden="true" />
                       <span>
                         Preview only<span className="max-sm:hidden">. No link created.</span>
@@ -376,7 +381,7 @@ function RequestPlatforms({ platforms, onChange, connected, issued, modal, locke
             key={name}
             className={
               modal
-                ? "inline-flex items-center gap-1 rounded-md bg-muted px-1.5 min-h-6.5 text-xs font-medium"
+                ? "inline-flex items-center gap-1 rounded-md bg-muted px-1.5 min-h-6.5 text-xs font-medium [&_img]:size-3.5 [&_img]:brightness-0 dark:[&_img]:invert"
                 : "inline-flex items-center justify-between gap-2 px-2 xl:px-3 text-[13px] font-semibold bg-background border rounded-lg min-h-[42px] xl:min-w-[152px]"
             }
           >
@@ -445,6 +450,7 @@ function RequestPlatforms({ platforms, onChange, connected, issued, modal, locke
 
 export function CopyPortalLink({ link }: { link: string }) {
   const [manual, showManual] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
 
   async function copy() {
     try {
@@ -452,12 +458,13 @@ export function CopyPortalLink({ link }: { link: string }) {
       toast.add({ title: "Link copied" })
     } catch {
       showManual(true)
+      requestAnimationFrame(() => field.current?.focus())
       toast.add({ title: "Select and copy the link." })
     }
   }
 
   if (manual) {
-    return <Input readOnly aria-label="Invitation link" onFocus={(e) => e.target.select()} value={link} />
+    return <Input ref={field} readOnly aria-label="Invitation link" onFocus={(e) => e.target.select()} value={link} />
   }
 
   return (

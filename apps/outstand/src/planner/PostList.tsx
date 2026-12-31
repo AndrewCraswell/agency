@@ -10,11 +10,11 @@ import { approvalProgress } from "../domain/approval"
 import type { Post } from "../domain/model"
 import { groupPosts } from "../domain/posts"
 import { Artwork } from "../ui/Artwork"
+import { ResultPages } from "../ui/ResultPages"
 import { Status } from "../ui/Status"
 import { When } from "../ui/When"
 import { BulkActions } from "./BulkActions"
 import { Channels } from "./Channels"
-import { PostPages } from "./PostPages"
 
 const reviewLabels = new Map([
   ["Draft", "Not sent"],
@@ -54,7 +54,7 @@ export function PostList({ posts, dense, query }: PostListProps) {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 -mx-1 min-h-0">
-      <PostPages key={query} posts={posts} label="Post list pages">
+      <ResultPages key={query} items={posts} label="Post list pages">
         {(page) => (
           <div
             key={page[0]?.id}
@@ -185,7 +185,7 @@ export function PostList({ posts, dense, query }: PostListProps) {
             </Table>
           </div>
         )}
-      </PostPages>
+      </ResultPages>
       {visible.length > 0 && <BulkActions posts={visible} onClear={() => setSelected([])} />}
     </div>
   )

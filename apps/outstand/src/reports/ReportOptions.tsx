@@ -93,7 +93,7 @@ export function ReportOptions({ parent }: { parent: string }) {
   if (id === "09.15" || report.sentAt) {
     const recurring = data.preferences[reportSetting(report.id, "repeat")] === "on"
     const date = report.sentAt || report.delivery
-    const status = recurring || date ? "Planned" : "Draft"
+    const status = recurring || date ? "Scheduled" : "Draft"
 
     const fallback = recurring
       ? data.preferences[reportSetting(report.id, "schedule")] || "Monthly"
@@ -174,7 +174,7 @@ export function ReportOptions({ parent }: { parent: string }) {
           <h2 className="text-base wrap-anywhere">{workspaceName}</h2>
           <small>
             {report.period}
-            {options.extras?.compare && report.snapshot?.previous ? " compared with " + baseline.split(" ")[0] : ""}
+            {options.extras?.compare && history.includes(baseline) ? " compared with " + baseline : ""}
           </small>
         </div>
       </div>
@@ -183,11 +183,13 @@ export function ReportOptions({ parent }: { parent: string }) {
         onChange={update}
         month={month}
         title={report.title}
-        color={data.workspaces.find((c) => c.id === report.workspaceId)?.colors?.[0]}
+        color={
+          options.extras?.branding ? data.workspaces.find((c) => c.id === report.workspaceId)?.colors?.[0] : undefined
+        }
         image={image?.src}
       />
       {options.extras?.compare && comparisons.length > 1 && (
-        <div className="flex items-center justify-between gap-3 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3">
           Compare results with
           <Choice
             label="Comparison month"
@@ -210,12 +212,12 @@ export function ReportOptions({ parent }: { parent: string }) {
           Couldn’t save these options. Try again.
         </p>
       )}
-      <footer className="mt-auto flex justify-between gap-3 border-t pt-6 -mx-7 px-7">
-        <Button variant="outline" className="relative w-28 pl-8" disabled={saving} onClick={() => go(parent)}>
+      <footer className="mt-auto flex flex-wrap justify-between gap-3 border-t pt-6 -mx-8 px-8">
+        <Button variant="outline" className="relative sm:w-[105px] pl-8" disabled={saving} onClick={() => go(parent)}>
           <ChevronLeft className="absolute left-3" />
           Back
         </Button>
-        <Button disabled={saving || !validLayout(options)} className="relative w-[190px] pl-8" onClick={preview}>
+        <Button disabled={saving || !validLayout(options)} className="relative sm:w-[190px] pl-8" onClick={preview}>
           <Eye className="absolute left-3" />
           {saving ? "Saving…" : "Preview report"}
         </Button>

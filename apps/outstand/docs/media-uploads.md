@@ -16,7 +16,7 @@ Filter the library by source, or search for a provider or original filename. Ope
 
 ## Edit photos
 
-Choose **Edit image** in the media menu or **Edit media** in a post. Crop, rotate, flip and adjust the framing. Zoom in to move an image along an edge that already fits the frame. Use **Adjust** for brightness, contrast and saturation. Add a filter, text or a sticker and check its size and position. The preview and export use the same framing and effects.
+Choose **Edit image** in the media menu or **Edit media** in a post. **Quick edits** offers a centered square crop, a brighter exposure, warm tones and black and white for photos and videos. Use **Undo** and **Redo** to compare edits. Open **Crop** to rotate, flip and adjust a photo’s framing. Zoom in to move an image along an edge that already fits the frame. Use **Adjust** for brightness, contrast and saturation. Add a filter, text or a sticker and check its size and position. The preview and export use the same framing and effects.
 
 Each photo has its own undo history while the editor stays open. Use Ctrl+Z or Command+Z to undo and add Shift to redo. **Save changes** applies all edited photos to the draft. **Apply to this photo** keeps only the selected photo’s changes. The editor creates JPEG copies and leaves the original files and saved post unchanged. Save the draft to keep its new attachments.
 

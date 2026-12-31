@@ -397,7 +397,15 @@ export function PageOverlay({ previous }: PageOverlayProps) {
                 </p>
               )}
             </SheetHeader>
-            <div className={"flex-1 overflow-y-auto pb-7 pt-1 " + (id === "09.13" ? "px-8" : "px-7")}>{body}</div>
+            <div
+              className={
+                "flex-1 overflow-y-auto pt-1 " +
+                (id === "09.13" ? "px-8" : "px-7") +
+                (id === "09.08" ? " scroll-pb-24" : " pb-7")
+              }
+            >
+              {body}
+            </div>
           </SheetContent>
         </Sheet>
       )}

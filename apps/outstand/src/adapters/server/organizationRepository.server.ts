@@ -193,7 +193,7 @@ export function organizationRepository(db: D1Database, organizationId: string, a
       return existing
     }
 
-    const initial = demo ? demoSeed() : emptyOrganization(displayName)
+    const initial = demo ? demoSeed(organizationId.startsWith("agency:")) : emptyOrganization(displayName)
     const token = crypto.randomUUID()
     await db.batch([
       prepared(

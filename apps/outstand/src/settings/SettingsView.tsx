@@ -1,4 +1,3 @@
-import { Badge } from "@buildkitgg/shadcn/badge"
 import { Button } from "@buildkitgg/shadcn/button"
 import { Checkbox } from "@buildkitgg/shadcn/checkbox"
 import { Input } from "@buildkitgg/shadcn/input"
@@ -6,9 +5,8 @@ import { Label } from "@buildkitgg/shadcn/label"
 import { NativeSelect, NativeSelectOption } from "@buildkitgg/shadcn/native-select"
 import { Switch } from "@buildkitgg/shadcn/switch"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
-import { toast } from "@buildkitgg/shadcn/toast"
 import { createAuthClient } from "better-auth/react"
-import { CircleCheck, Plus, Info, Sparkles, Lock, Mail, Globe } from "lucide-react"
+import { CircleCheck, Plus, Info, Lock, Mail, Globe } from "lucide-react"
 import { useState } from "react"
 import { z } from "zod"
 import { saveSettings } from "../application/preferences"
@@ -20,14 +18,19 @@ import { canOpen } from "../organization/access"
 import { Members } from "../organization/Members"
 import { AccountMenu } from "../shell/AccountMenu"
 import { Choice } from "../ui/Choice"
-import { Face } from "../ui/Face"
+import { Face, ProfileAvatar } from "../ui/Face"
 import { Field } from "../ui/Field"
 import { ReviewStep } from "./ReviewStep"
+import { SamplePhoto } from "./SamplePhoto"
 import { Subscription } from "./Subscription"
+import { zones } from "./timeZones"
+import { useSettingsSave } from "./useSettingsSave"
 import { WorkspaceSettings } from "./WorkspaceSettings"
+import { WritingSettings } from "./WritingSettings"
 
 export function SettingsView() {
-  const { id, data, workspace, account, change, flush, go } = useOrganization()
+  const { id, data, workspace, account, change, go } = useOrganization()
+  const { saving, error, submit } = useSettingsSave()
   const [name, set] = useState(data.displayName)
   const [editingApprovers, setEditingApprovers] = useState(false)
   const [company, rename] = useState(workspace.name)
@@ -79,14 +82,12 @@ export function SettingsView() {
     setPrefs({ ...changes, [key]: v })
   }
 
-  async function save() {
-    if (id === "13.01" && !account.demo) {
+  async function write() {
+    if (id === "13.01" && !account.demo && name.trim() !== data.displayName) {
       const result = await createAuthClient().updateUser({ name: name.trim() })
 
       if (result.error) {
-        toast.add({ title: "Couldn’t save your name." })
-
-        return
+        throw new Error("Name update failed")
       }
     }
 
@@ -99,22 +100,25 @@ export function SettingsView() {
         }),
       "Updated " + title
     )
-
-    if (await flush()) {
-      toast.add({ title: "Changes saved" })
-    }
   }
 
-  const zones = [
-    "America/Los_Angeles",
-    "America/New_York",
-    "America/Chicago",
-    "Europe/London",
-    "Europe/Paris",
-    "Asia/Tokyo",
-    "Australia/Sydney",
-    "UTC"
-  ]
+  function validationError() {
+    if (id === "13.01" && (!name.trim() || name.trim().length > 250)) {
+      return "Enter a display name of up to 250 characters."
+    }
+
+    if (id === "13.04" && (!company.trim() || company.trim().length > 150)) {
+      return "Enter a client name of up to 150 characters."
+    }
+
+    if (id === "13.04" && url.trim().length > 250) {
+      return "Use a website address of up to 250 characters."
+    }
+
+    return ""
+  }
+
+  const formError = validationError()
 
   function select(label: string, options: string[], key = workspace.id + label) {
     return (
@@ -130,7 +134,7 @@ export function SettingsView() {
 
     return (
       <Tabs value={prefs[key] || preset} onValueChange={(v) => update(key, v)}>
-        <TabsList aria-label={label} className="w-full sm:w-1/2">
+        <TabsList aria-label={label} className="w-full xl:w-1/2">
           {options.map((option) => (
             <TabsTrigger value={option} key={option}>
               {option}
@@ -209,17 +213,26 @@ export function SettingsView() {
     return (
       <Label key={label} className="flex justify-between gap-3">
         {label}
-        <Switch checked={prefs[key] === "yes"} onCheckedChange={(on) => update(key, on ? "yes" : "no")} />
+        <Switch
+          disabled={saving}
+          checked={prefs[key] === "yes"}
+          onCheckedChange={(on) => update(key, on ? "yes" : "no")}
+        />
       </Label>
     )
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[13.625rem_minmax(0,1fr)] gap-2 lg:gap-[41px] pr-1">
+    <div className="grid grid-cols-1 lg:grid-cols-[10rem_minmax(0,1fr)] xl:grid-cols-[13.625rem_minmax(0,1fr)] gap-2 lg:gap-6 xl:gap-[41px] pr-1">
       <div className="lg:hidden [&_[data-slot=native-select-wrapper]]:w-full">
-        <NativeSelect aria-label="Settings section" value={selected} onChange={(event) => go(event.target.value)}>
+        <NativeSelect
+          disabled={saving}
+          aria-label="Settings section"
+          value={selected}
+          onChange={(event) => go(event.target.value)}
+        >
           {groups.map(({ heading, links }) => (
-            <optgroup key={heading} label={heading}>
+            <optgroup key={links[0]?.[0]} label={heading}>
               {links
                 .filter(([key]) => canOpen(key, account.session))
                 .map(([key, label]) => (
@@ -233,7 +246,7 @@ export function SettingsView() {
       </div>
       <nav aria-label="Settings" className="hidden lg:block border-r -ml-[18px] pr-[18px] space-y-[42px] pt-[30px]">
         {groups.map(({ heading, links }) => (
-          <section key={heading} className="grid gap-[5px]">
+          <section key={links[0]?.[0]} className="grid gap-[5px]">
             <small className="px-3 mb-[11px] text-[11px] leading-4 uppercase font-semibold tracking-wider truncate">
               {heading}
             </small>
@@ -243,6 +256,7 @@ export function SettingsView() {
                 <Button
                   key={key}
                   className="justify-start h-10 px-[14px]"
+                  disabled={saving}
                   aria-current={key === selected ? "page" : undefined}
                   variant={selected === key ? "secondary" : "ghost"}
                   onClick={() => go(key)}
@@ -253,36 +267,40 @@ export function SettingsView() {
           </section>
         ))}
       </nav>
-      <section className="min-w-0 space-y-8 pb-10 [&_[data-slot=native-select-wrapper]]:w-full [&_select]:h-10">
+      <section
+        aria-busy={saving}
+        className="min-w-0 space-y-8 pb-10 [&_[data-slot=native-select-wrapper]]:w-full [&_select]:h-10"
+      >
         {id !== "13.12" && (
-          <header className="flex justify-between items-center pt-6 pb-[30px] border-b">
+          <header className="flex flex-wrap gap-2 justify-between items-center pt-6 pb-[30px] border-b">
             <h1>{title}</h1>
             {editing && (
               <Button
                 className="w-[157px]"
-                onClick={save}
-                disabled={
-                  !!approvalError ||
-                  invalidLabels ||
-                  !name.trim() ||
-                  !company.trim() ||
-                  company.length > 150 ||
-                  name.length > 250 ||
-                  url.length > 250
-                }
+                onClick={() => void submit(write, "Changes saved")}
+                disabled={saving || !!approvalError || invalidLabels || !!formError}
               >
-                Save changes
+                {saving ? "Saving…" : "Save changes"}
               </Button>
             )}
           </header>
+        )}
+        {(formError || error) && (
+          <p className="text-destructive text-sm" role="alert">
+            {formError || error}
+          </p>
         )}
         {id === "13.01" && (
           <>
             <div className="flex items-center gap-7 pt-6 pb-8">
               <span className="[&_[data-slot=avatar]]:size-[76px] [&_[data-slot=avatar-fallback]]:font-medium [&_[data-slot=avatar-fallback]]:text-primary [&_[data-slot=avatar-fallback]]:bg-secondary">
-                <Face name={name} large />
+                <ProfileAvatar name={name} photo={prefs.sampleProfilePhoto} />
               </span>
-              <b className="wrap-anywhere">{name}</b>
+              {account.demo ? (
+                <SamplePhoto selected={prefs.sampleProfilePhoto} choose={(id) => update("sampleProfilePhoto", id)} />
+              ) : (
+                <b className="wrap-anywhere">{name}</b>
+              )}
             </div>
             <div className="grid gap-9 max-w-[680px] [&_label]:text-[13px] [&_input]:font-normal [&_input]:h-10 [&_select]:font-normal">
               <Field label="Display name" value={name} onChange={set} />
@@ -297,10 +315,14 @@ export function SettingsView() {
                   <Mail size={16} className="absolute top-3 right-3 text-muted-foreground" />
                 </div>
               </Label>
-              {select("Time zone", zones, "profileZone")}
-              <small>Each client has a separate scheduling time zone in General.</small>
+              {account.session?.role !== "Member" && select("Time zone", zones, "profileZone")}
+              <small>
+                {account.session?.role === "Member"
+                  ? "Set the client’s scheduling time zone in General."
+                  : "Digest previews use this time zone. Set the client’s scheduling time zone in General."}
+              </small>
             </div>
-            <div className="pt-11 border-t flex items-center gap-3">
+            <div className="pt-11 border-t flex flex-wrap items-center gap-3">
               <span className="p-3 rounded-lg bg-secondary text-secondary-foreground">
                 <Lock size={16} />
               </span>
@@ -320,7 +342,7 @@ export function SettingsView() {
         )}
         {id === "13.04" && (
           <>
-            <div className="flex items-center gap-8 pt-2 pb-3">
+            <div className="flex flex-wrap items-center gap-8 pt-2 pb-3">
               <span className="[&>span]:size-[58px] [&>span]:rounded-2xl [&_svg]:size-8">
                 <Face name={workspace.name} large />
               </span>
@@ -330,7 +352,7 @@ export function SettingsView() {
                 </Button>
               )}
             </div>
-            <div className="grid grid-cols-[0.88fr_1fr] gap-x-5 gap-y-9 [&_label]:text-[13px] [&_input]:h-10 [&_input]:font-normal [&_select]:font-normal">
+            <div className="grid sm:grid-cols-[0.88fr_1fr] gap-x-5 gap-y-9 [&_label]:text-[13px] [&_input]:h-10 [&_input]:font-normal [&_select]:font-normal">
               <Field label="Client name" value={company} onChange={rename} />
               <div className="relative">
                 <Field label="Website" value={url} onChange={setSite} />
@@ -397,7 +419,7 @@ export function SettingsView() {
                           <small>{required ? requirements : approvalScope}</small>
                         </div>
                       </div>
-                      <div className="grid sm:grid-cols-[1.07fr_1fr_1fr] gap-[18px] mt-[12px] pr-2 [&_label]:text-[13px] [&_select]:font-normal [&_select]:shadow-none">
+                      <div className="grid md:grid-cols-2 xl:grid-cols-[1.07fr_1fr_1fr] gap-[18px] mt-[12px] pr-2 [&_label]:text-[13px] [&_select]:font-normal [&_select]:shadow-none">
                         {select("Who must approve?", ["Any reviewer", "Two reviewers", "Everyone listed"])}
                         {select("Applies to", [
                           "All channels",
@@ -511,7 +533,7 @@ export function SettingsView() {
                     {check("Schedule after approval")}
                   </div>
                 </div>
-                <div className="grid sm:grid-cols-2 gap-9 pr-3 pt-1 [&_label]:text-[13px] [&_select]:font-normal">
+                <div className="grid xl:grid-cols-2 gap-9 pr-3 pt-1 [&_label]:text-[13px] [&_select]:font-normal">
                   {select("When someone requests changes", [
                     "Review edited versions again",
                     "Keep previous approvals",
@@ -532,37 +554,7 @@ export function SettingsView() {
             </p>
           </>
         )}
-        {id === "13.06" && (
-          <>
-            <div className="flex justify-between pt-3">
-              <h2>Writing provider</h2>
-              <Badge className="w-44 h-6" variant="secondary">
-                Not connected
-              </Badge>
-            </div>
-            {segment("Writing service", ["Outstand AI", "Use my own key"])}
-            <div className="w-[72%] grid gap-11 pt-5">
-              {select("Provider", ["Organization default", "OpenRouter"])}
-              <Label className="grid gap-3">
-                Provider key
-                <div className="relative flex items-center">
-                  <Input className="h-10" disabled placeholder="Secure key storage is unavailable" />
-                  <Lock size={16} className="absolute right-3" />
-                  <Button className="absolute left-full ml-6 w-44" disabled variant="outline">
-                    Test connection
-                  </Button>
-                </div>
-              </Label>
-              {select("Writing model", ["Provider default", "Claude Sonnet"])}
-              {toggle("Allow writing suggestions")}
-            </div>
-
-            <p className="flex gap-2 px-4 py-3 bg-secondary rounded-lg mt-20 items-center text-[13px]">
-              <Sparkles size={16} />
-              Rewrites use an installed browser model when available. Wording checks always run on this device.
-            </p>
-          </>
-        )}
+        {id === "13.06" && <WritingSettings>{toggle("Allow writing suggestions")}</WritingSettings>}
         {memberPage && <Members />}
         {billing && <Subscription />}
         {!memberPage && !billing && <WorkspaceSettings prefs={prefs} update={update} />}

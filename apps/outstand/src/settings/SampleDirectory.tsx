@@ -98,9 +98,9 @@ function DirectoryTable({ query }: DirectoryTableProps) {
 
   return (
     <>
-      <header className="flex justify-between">
+      <header className="flex flex-wrap gap-3 justify-between">
         <Tabs value={id} onValueChange={(page) => go(page)}>
-          <TabsList className="w-68">
+          <TabsList aria-label="Organization directory" className="w-68 max-w-full">
             <TabsTrigger value="13.07">Members</TabsTrigger>
             <TabsTrigger value="13.08">Invitations</TabsTrigger>
           </TabsList>
@@ -110,7 +110,7 @@ function DirectoryTable({ query }: DirectoryTableProps) {
           Invite people
         </Button>
       </header>
-      <div className="grid grid-cols-[1.2fr_0.83fr_1fr] gap-[22px] mb-[60px] [&_select]:text-[13px] [&_select]:shadow-none">
+      <div className="grid sm:grid-cols-[1.2fr_0.83fr_1fr] gap-[22px] mb-5 xl:mb-[60px] [&_select]:text-[13px] [&_select]:shadow-none">
         <div className="relative">
           <Input
             type="search"
@@ -135,7 +135,7 @@ function DirectoryTable({ query }: DirectoryTableProps) {
           onChange={pickRole}
         />
       </div>
-      <Table className="table-fixed [&_td]:text-[13px] [&_td]:px-3 [&_th]:px-3 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground">
+      <Table className="min-w-[690px] table-fixed [&_td]:text-[13px] [&_td]:px-3 [&_th]:px-3 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground">
         <TableHeader className="bg-muted/80 h-11">
           <TableRow>
             {columns.map((col, index) => (
@@ -182,14 +182,18 @@ function DirectoryTable({ query }: DirectoryTableProps) {
                   <Popover>
                     <PopoverTrigger
                       render={
-                        <Button className="w-[110px] max-w-full shadow-none text-[13px]" variant="outline">
+                        <Button
+                          aria-label={"Details for " + r.email}
+                          className="w-[110px] max-w-full shadow-none text-[13px]"
+                          variant="outline"
+                        >
                           Details
                         </Button>
                       }
                     />
                     <PopoverContent align="end" className="p-5 gap-3">
                       <PopoverTitle>{r.name}</PopoverTitle>
-                      <p>{r.email}</p>
+                      <p className="wrap-anywhere">{r.email}</p>
                       <p>
                         {r.role} / {r.access}
                       </p>
@@ -202,7 +206,7 @@ function DirectoryTable({ query }: DirectoryTableProps) {
           ))}
         </TableBody>
       </Table>
-      {!matches.length && <p className="text-sm text-muted-foreground">No matching entries.</p>}
+      {!matches.length && <output className="text-sm text-muted-foreground">No matching entries.</output>}
       <p
         className={
           "flex gap-2 bg-secondary text-secondary-foreground items-center p-4 rounded-lg text-[13px] " +

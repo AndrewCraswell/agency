@@ -3,7 +3,7 @@ import { Label } from "@buildkitgg/shadcn/label"
 import { Switch } from "@buildkitgg/shadcn/switch"
 import { Textarea } from "@buildkitgg/shadcn/textarea"
 import { Eye, Save, Sparkles, RefreshCw, Send } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { refreshReport, updateReport } from "../application/reportDrafts"
 import { canManage } from "../domain/identity"
 import { reportSetting } from "../domain/reportSettings"
@@ -31,6 +31,9 @@ export function ReportDetail() {
   const [steps, write] = useState(data.preferences[reportSetting(report.id, "nextSteps")] || "")
   const [notes, include] = useState(data.preferences[reportSetting(report.id, "deliveryNotes")] !== "off")
   const [suggested, suggest] = useState(false)
+  const [previous, remember] = useState<string>()
+  const suggestionButton = useRef<HTMLButtonElement>(null)
+  const commentary = useRef<HTMLTextAreaElement>(null)
   const [pending, setPending] = useState<Action>()
   const [error, setError] = useState("")
   const saving = !!pending
@@ -106,7 +109,7 @@ export function ReportDetail() {
           onClick={() => (readOnly ? go(reportRoute(data, report.id)) : save("save"))}
         >
           <Eye className="absolute left-3" />
-          Preview report
+          {pending === "save" ? "Saving…" : "Preview report"}
         </Button>
         {!readOnly && canManage(account.session) && (
           <Button
@@ -125,11 +128,12 @@ export function ReportDetail() {
         </p>
       )}
       <div className="grid items-start lg:grid-cols-[minmax(0,1.26fr)_minmax(0,1fr)] gap-8">
-        <section className="rounded-2xl border p-[21px] min-h-[686px]">
-          <div className="flex items-start gap-2 justify-between">
+        <section className="rounded-2xl border p-[21px] max-sm:p-4 min-w-0 min-h-[686px]">
+          <div className="flex flex-wrap items-start gap-2 justify-between">
             <h2 className="text-xl">Your summary</h2>
             {!readOnly && (
               <Button
+                ref={suggestionButton}
                 variant="secondary"
                 className="relative min-w-[178px] pl-8 font-semibold"
                 disabled={!best || saving}
@@ -142,16 +146,27 @@ export function ReportDetail() {
             )}
           </div>
           {suggested && (
-            <section className="rounded-lg p-4 mt-4 space-y-3 bg-muted motion-safe:animate-reveal">
-              <p>{suggestion}</p>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => suggest(false)}>
+            <section
+              aria-label="Suggested summary"
+              className="rounded-lg p-4 mt-4 space-y-3 bg-muted motion-safe:animate-reveal"
+            >
+              <output className="wrap-anywhere">{suggestion}</output>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    suggest(false)
+                    suggestionButton.current?.focus()
+                  }}
+                >
                   Dismiss
                 </Button>
                 <Button
                   onClick={() => {
+                    remember(body)
                     set(suggestion)
                     suggest(false)
+                    commentary.current?.focus()
                   }}
                 >
                   Use this summary
@@ -160,13 +175,31 @@ export function ReportDetail() {
             </section>
           )}
           <Textarea
+            ref={commentary}
             aria-label="Commentary"
             className="mt-7 min-h-[153px] p-4 rounded-2xl md:text-base leading-[22px] resize-none"
             maxLength={60000}
             readOnly={readOnly}
             value={body}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => {
+              remember(undefined)
+              set(e.target.value)
+            }}
           />
+          {previous !== undefined && (
+            <Button
+              variant="link"
+              size="sm"
+              className="mt-1"
+              onClick={() => {
+                set(previous)
+                remember(undefined)
+                commentary.current?.focus()
+              }}
+            >
+              Undo summary change
+            </Button>
+          )}
           <Label className="grid gap-7 mt-9 text-lg font-semibold">
             Next steps
             <Textarea
@@ -184,7 +217,7 @@ export function ReportDetail() {
             </span>
             <Switch checked={notes} disabled={readOnly} onCheckedChange={include} />
           </Label>
-          <div className="mt-12 flex items-center justify-between gap-4">
+          <div className="mt-12 flex flex-wrap items-center justify-between gap-4">
             <small>{readOnly ? "This report was delivered." : "Copies go to the test inbox only."}</small>
             {!readOnly && (
               <Button variant="outline" disabled={invalidTitle || saving} onClick={() => save("save")}>
@@ -194,7 +227,7 @@ export function ReportDetail() {
             )}
           </div>
         </section>
-        <aside className="flex flex-col gap-4">
+        <aside className="flex flex-col min-w-0 gap-4">
           {cover && (
             <img
               alt={cover.alt}

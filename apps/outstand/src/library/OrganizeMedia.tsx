@@ -10,6 +10,7 @@ import { useState } from "react"
 import type { Asset } from "../adapters/upload"
 import { mediaTags, organizeMedia } from "../application/library"
 import { useOrganization } from "../context"
+import { ResultPages } from "../ui/ResultPages"
 
 export function OrganizeMedia({ files }: { files: Asset[] }) {
   const { nameOf } = useOrganization()
@@ -101,26 +102,30 @@ function Selection({ files, workspace, close }: { files: Asset[]; workspace: str
         Select all ({files.length})
       </Label>
       <div className="max-h-52 overflow-auto border rounded-lg p-2">
-        {files.map((m) => (
-          <Label key={m.id} className="flex gap-3 p-2 rounded-md hover:bg-muted">
-            <Checkbox
-              checked={ids.has(m.id)}
-              onCheckedChange={(v) => {
-                const next = new Set(ids)
+        <ResultPages items={files} label="File selection pages">
+          {(items) =>
+            items.map((m) => (
+              <Label key={m.id} className="flex gap-3 p-2 rounded-md hover:bg-muted">
+                <Checkbox
+                  checked={ids.has(m.id)}
+                  onCheckedChange={(v) => {
+                    const next = new Set(ids)
 
-                if (v) {
-                  next.add(m.id)
-                } else {
-                  next.delete(m.id)
-                }
+                    if (v) {
+                      next.add(m.id)
+                    } else {
+                      next.delete(m.id)
+                    }
 
-                select(next)
-              }}
-            />
-            <span className="min-w-0 truncate">{m.name}</span>
-            <small className="ml-auto truncate">{m.folder}</small>
-          </Label>
-        ))}
+                    select(next)
+                  }}
+                />
+                <span className="min-w-0 truncate">{m.name}</span>
+                <small className="ml-auto truncate">{m.folder}</small>
+              </Label>
+            ))
+          }
+        </ResultPages>
       </div>
       <Label className="grid gap-2">
         Move to folder

@@ -320,6 +320,9 @@ function OpenOrganization({
         nameOf: (key) => data.workspaces.find((c) => c.id === key)?.name || ""
       }}
     >
+      <output className="sr-only" aria-atomic="true">
+        {title}
+      </output>
       <Suspense fallback={<LoadingWorkspace />}>
         <div data-page={requested}>{page ?? <PageOverlay key={reportId} previous={previous} />}</div>
       </Suspense>

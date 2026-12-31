@@ -9,6 +9,7 @@ import { useOrganization } from "../context"
 import { InviteMember } from "../organization/Members"
 import { Choice } from "../ui/Choice"
 import { Field } from "../ui/Field"
+import { useSettingsSave } from "./useSettingsSave"
 
 export function Invite() {
   const { account } = useOrganization()
@@ -18,6 +19,7 @@ export function Invite() {
 
 function SampleInvite() {
   const { workspace, go, change, data } = useOrganization()
+  const { saving, error, submit } = useSettingsSave()
   const [email, address] = useState(data.preferences.invite || "")
   const [role, set] = useState(data.preferences.inviteRole || "Member")
 
@@ -31,9 +33,14 @@ function SampleInvite() {
     )
   })
 
-  const access = data.workspaces
-    .filter((c) => choices[c.id] && choices[c.id] !== "No access")
-    .map((c) => c.name + " (" + choices[c.id] + ")")
+  const invalid = !z.email().max(254).safeParse(email.trim()).success
+
+  const access =
+    role === "Admin"
+      ? ["All workspaces"]
+      : data.workspaces
+          .filter((c) => choices[c.id] && choices[c.id] !== "No access")
+          .map((c) => c.name + " (" + choices[c.id] + ")")
 
   return (
     <>
@@ -48,41 +55,55 @@ function SampleInvite() {
       <h3 className="pt-14 pb-2 text-muted-foreground uppercase text-[11px] leading-4 tracking-wider">
         Workspace access
       </h3>
-      {data.workspaces.map((c) => (
-        <div
-          key={c.id}
-          className="flex gap-3 justify-between items-center [&_[data-slot=native-select-wrapper]]:w-[173px] [&_select]:h-10 [&_select]:text-[13px]"
-        >
-          <Label>
-            <Checkbox
-              checked={!!choices[c.id] && choices[c.id] !== "No access"}
-              onCheckedChange={(v) => pick({ ...choices, [c.id]: v ? "Reviewer" : "No access" })}
+      {role === "Admin" ? (
+        <p>Admins can manage all workspaces.</p>
+      ) : (
+        data.workspaces.map((c) => (
+          <div
+            key={c.id}
+            className="flex max-sm:flex-wrap gap-3 justify-between items-center [&_[data-slot=native-select-wrapper]]:w-[173px] [&_select]:h-10 [&_select]:text-[13px]"
+          >
+            <Label>
+              <Checkbox
+                checked={!!choices[c.id] && choices[c.id] !== "No access"}
+                onCheckedChange={(v) => pick({ ...choices, [c.id]: v ? "Reviewer" : "No access" })}
+              />
+              {c.name}
+            </Label>
+            <Choice
+              label={c.name + " access"}
+              value={choices[c.id] || "No access"}
+              options={["No access", "Reviewer", "Editor", "Contributor"]}
+              onChange={(v) => pick({ ...choices, [c.id]: v })}
             />
-            {c.name}
-          </Label>
-          <Choice
-            label={c.name + " access"}
-            value={choices[c.id] || "No access"}
-            options={["No access", "Reviewer", "Editor", "Contributor"]}
-            onChange={(v) => pick({ ...choices, [c.id]: v })}
-          />
-        </div>
-      ))}
+          </div>
+        ))
+      )}
       <small className="pt-5 pb-3">
         Reviewers can comment and approve posts. Draft invitations stay private and grant no access.
       </small>
-      <div className="mt-auto border-t pt-6 flex gap-3 justify-end">
-        <Button className="w-[86px]" variant="outline" onClick={() => go("13.07")}>
+      {email && invalid && <output>Enter a valid email address.</output>}
+      {!access.length && <output>Choose at least one workspace.</output>}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-auto border-t pt-6 flex gap-3 justify-end flex-wrap">
+        <Button className="w-[86px]" disabled={saving} variant="outline" onClick={() => go("13.07")}>
           Cancel
         </Button>
         <Button
-          disabled={!z.email().safeParse(email).success || !access.length}
-          onClick={() => {
-            change((w) => invitationDraft(w, { email, role, choices, access }))
-            go("13.08")
-          }}
+          disabled={invalid || !access.length || saving}
+          onClick={() =>
+            void submit(
+              () => change((w) => invitationDraft(w, { email: email.trim(), role, choices, access })),
+              "Invitation draft saved",
+              "13.08"
+            )
+          }
         >
-          Save invitation draft
+          {saving ? "Saving…" : "Save invitation draft"}
         </Button>
       </div>
     </>

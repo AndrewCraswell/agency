@@ -1,7 +1,7 @@
 import { ChannelMark } from "../compose/ChannelMark"
 
 const variants = {
-  tile: "size-7 bg-muted group-has-checked:bg-background [&_img]:size-4 [&_svg]:size-3.5",
+  tile: "size-7 bg-muted group-has-checked:bg-background [&_img]:size-3.5 [&_svg]:size-3.5",
   list: "size-8 border bg-background",
   checklist: "size-8 sm:size-9 border bg-background"
 }

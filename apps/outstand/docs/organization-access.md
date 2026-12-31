@@ -42,9 +42,13 @@ Each organization can connect accounts for its own workspaces. The [local simula
 3. Use the account menu to check health, reconnect, request reconnection, park or reactivate an eligible account, or disconnect. Review the confirmation first. Reactivation can affect billing. Disconnecting can cancel scheduled posts. The Worker tracks the provider job and checks it again when Accounts opens.
 4. Under **Blog sites**, connect WordPress, Shopify, Wix or Webflow. Shopify needs the store’s `.myshopify.com` domain. Choose a connected blog or collection to start an article with that destination.
 
+Account rows show the number of posts on hold, or the scheduled count when none are on hold. A post held on several disconnected accounts counts once in the alert. The account menu’s **Request access** action starts a request for that platform.
+
+In the sample organization, **Blog sites** lets you save a site address for each provider. Choose **Edit address** to change it. Saving an address doesn’t authorize publishing. For Shopify, enter a domain such as `your-store.myshopify.com`.
+
 ## Request accounts from a client
 
-In **Accounts**, choose **Connect an account**, select the platforms, then choose **Ask the client** and **Continue**. **Request access** goes straight to the request editor. Add or remove platforms, enter an optional email address and write a personal note. Select **Create link** once. Setup uses the same request editor. Use **Add platform** in setup to include a platform without expanding the full list. **Undo** restores the most recent removal. In the account chooser, press Escape in the search field to clear the filter before closing the dialog.
+In **Accounts**, choose **Connect an account**, select the platforms, then choose **Ask the client** and **Continue**. **Request access** goes straight to the request editor. Add or remove platforms, enter an optional email address and write a personal note. Select **Create link** once. Setup uses the same request editor. Use **Add platform** in setup to include a platform without expanding the full list. **Undo** restores the most recent removal. In the account chooser or location picker, press Escape in the search field to clear the filter before closing the dialog.
 
 **Review invitation** opens the React Email template with the sender, recipient, subject and complete message. Check the recipient and choose **Send invitation**. The local Worker captures the email in the organization mailbox. **Review reminder** reuses the link and shows which accounts still need attention. **Copy link** copies one private URL for all requested accounts. Anyone with the link can complete pending sign-ins, so share it only with the intended client.
 

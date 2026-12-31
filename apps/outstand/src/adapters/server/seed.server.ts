@@ -7,6 +7,7 @@ import { reportSetting } from "../../domain/reportSettings.ts"
 import { captureResults } from "../../domain/reportSnapshot.ts"
 import { billingExample } from "../../settings/billingPreview.ts"
 import { sampleDirectory } from "../../settings/demoMembers.ts"
+import { addAgencyHistory, addAgencyReports } from "./agencyHistory.server.ts"
 import { seedAnalytics, type Highlight } from "./sampleAnalytics.server.ts"
 import { addSampleReport } from "./sampleReport.server.ts"
 
@@ -41,7 +42,7 @@ const catalog = new Map(
   })
 )
 
-export function demoSeed() {
+export function demoSeed(agency = false) {
   const w = emptyOrganization("Maya Reyes")
   w.name = "Bloom Agency"
   w.preferences.plan = "Pro"
@@ -721,6 +722,10 @@ export function demoSeed() {
     ]
   ])
 
+  if (agency) {
+    addAgencyHistory(w, now, highlights)
+  }
+
   seedAnalytics(w, highlights)
 
   const notices: [number, string, string, string, string, string][] = [
@@ -1313,8 +1318,14 @@ export function demoSeed() {
       format: "Social"
     }
   ]
-  addSampleReport(w)
-  const example = w.reports.at(-1)
+
+  if (agency) {
+    addAgencyReports(w, now)
+  } else {
+    addSampleReport(w)
+  }
+
+  const example = agency ? w.reports.find((r) => r.workspaceId === northwind.id && r.sentAt) : w.reports.at(-1)
 
   if (example) {
     w.preferences["resultsReport-" + example.workspaceId] = example.id

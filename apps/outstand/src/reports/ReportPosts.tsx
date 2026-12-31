@@ -30,13 +30,13 @@ export function ReportPosts({ rows }: { rows: ReturnType<typeof useReportPosts> 
         return (
           <div className="flex items-center gap-3.5 min-h-[50px] pr-2" key={i}>
             {media ? (
-              <img alt={media.alt} src={media.src} className="w-[52px] h-[49px] rounded-lg object-cover" />
+              <img alt={media.alt} src={media.src} className="shrink-0 w-[52px] h-[49px] rounded-lg object-cover" />
             ) : (
-              <span className="inline-grid place-items-center w-[52px] h-[49px] rounded-lg bg-secondary text-secondary-foreground">
+              <span className="inline-grid place-items-center shrink-0 w-[52px] h-[49px] rounded-lg bg-secondary text-secondary-foreground">
                 {format === "Article" ? <FileText size={16} /> : <Icon size={16} />}
               </span>
             )}
-            <div className="grow grid gap-1">
+            <div className="grow min-w-0 grid gap-1">
               <h3 className="wrap-anywhere">{title}</h3>
               <small>{format}</small>
             </div>
