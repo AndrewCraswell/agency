@@ -74,8 +74,10 @@ function AccountChooser() {
   const count = self ? Number(!!direct) : selected.length
   const previewLocations = account.demo && self && direct === "Google Business"
   const action = self && direct ? "Connect " + direct : "Continue"
+  const signIn = account.demo && self && direct && !previewLocations
 
-  const submit = previewLocations ? "Preview locations" : action
+  const mainAction = signIn ? "Sign in to Outstand" : action
+  const submit = previewLocations ? "Preview locations" : mainAction
 
   if (state.options.length || result?.code) {
     return (
@@ -84,7 +86,7 @@ function AccountChooser() {
           <DialogTitle>Finish connecting accounts</DialogTitle>
         </DialogHeader>
         <Feedback service={service} />
-        <Options key={state.connection} service={service} />
+        <Options key={state.connection} service={service} onSelected={() => go("11.01")} />
         <DialogClose render={<Button variant="outline" />}>Back to accounts</DialogClose>
       </DialogContent>
     )
@@ -132,7 +134,9 @@ function AccountChooser() {
           Connect accounts
         </DialogTitle>
         <DialogDescription className="text-[13px] wrap-anywhere">
-          Choose the accounts to add to {workspace.name}, then who signs in to them.
+          {self
+            ? "Choose one platform to connect for " + workspace.name + "."
+            : "Choose the accounts to add to " + workspace.name + ", then who signs in to them."}
         </DialogDescription>
       </DialogHeader>
       <div className="overflow-y-auto px-6 pt-1 pb-5 grid gap-4">
@@ -155,13 +159,17 @@ function AccountChooser() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="grid min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+        <fieldset
+          aria-label={self ? "Choose one platform" : "Platforms for the client"}
+          className="grid min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
+        >
           {visible.map((name) => {
             const disabled = busy || (!self && !canRequest(name))
 
             return (
               <Label
                 key={name}
+                title={!self && !canRequest(name) ? "Choose I’ll sign in now to connect this platform." : undefined}
                 className="group min-h-13 gap-2 sm:gap-2.5 px-2 sm:px-[11px] py-1 cursor-pointer border rounded-[10px] has-disabled:cursor-default has-disabled:opacity-50 hover:bg-muted has-checked:border-primary has-checked:ring-1 has-checked:ring-inset has-checked:ring-primary has-checked:bg-secondary text-[13px] leading-4 motion-safe:transition-colors"
               >
                 <Checkbox
@@ -180,7 +188,7 @@ function AccountChooser() {
               </Label>
             )
           })}
-        </div>
+        </fieldset>
         {!visible.length && <output>No platforms match your search.</output>}
         <div className="flex justify-between items-center text-muted-foreground text-xs">
           {query ? (
@@ -198,8 +206,13 @@ function AccountChooser() {
               {expanded ? "Show fewer platforms" : "Show " + (channels.length - 12) + " more platforms"}
             </Button>
           )}
-          <output className="ml-auto">{count} selected</output>
+          <output className="ml-auto">{self && direct ? direct + " selected" : count + " selected"}</output>
         </div>
+        {!self && (query || expanded) && visible.some((name) => !canRequest(name)) && (
+          <p className="text-muted-foreground text-xs">
+            For unavailable platforms, choose <strong>I’ll sign in now</strong>.
+          </p>
+        )}
         <fieldset className="grid gap-2 min-w-0">
           <legend className="mb-2 font-medium text-[13px]">Who signs in?</legend>
           <RadioGroup
@@ -248,16 +261,24 @@ function AccountChooser() {
             ))}
           </RadioGroup>
         </fieldset>
-        {(service.error || state.warning) && <Feedback service={service} />}
+        {signIn && (
+          <output className="text-muted-foreground text-xs">
+            Sign in to Outstand to connect your own {direct} account. Your sample stays separate.
+          </output>
+        )}
+        {(service.error || state.warning || state.status === "awaiting_authorization") && (
+          <Feedback service={service} />
+        )}
       </div>
       <DialogFooter className="border-t bg-muted/50 px-4 py-3 rounded-b-xl">
         <DialogClose render={<Button size="sm" variant="outline" />}>Cancel</DialogClose>
         <Button
           size="sm"
+          aria-busy={busy}
           disabled={busy || (self ? !enabled && !previewLocations : !selected.length)}
           onClick={proceed}
         >
-          {busy ? "Working…" : submit}
+          {busy ? "Connecting…" : submit}
         </Button>
       </DialogFooter>
     </DialogContent>

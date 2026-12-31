@@ -14,8 +14,8 @@ import { canEditPost } from "../compose/usePostAccess"
 import { useOrganization } from "../context"
 import type { Post } from "../domain/model"
 import { canReschedule } from "../domain/scheduling"
+import { ResultPages } from "../ui/ResultPages"
 import { Status } from "../ui/Status"
-import { PostPages } from "./PostPages"
 import { Reschedule } from "./Reschedule"
 
 export function Feed({ posts, dense, platform }: { posts: Post[]; dense: boolean; platform: string }) {
@@ -30,7 +30,7 @@ export function Feed({ posts, dense, platform }: { posts: Post[]; dense: boolean
       }
     >
       {moving && <Reschedule posts={[moving]} onClose={() => setMoving(undefined)} />}
-      <PostPages posts={posts} label="Feed pages">
+      <ResultPages items={posts} label="Feed pages">
         {(page) =>
           page.map((p) => {
             const editable = canEditPost(account.session, p.status)
@@ -111,7 +111,7 @@ export function Feed({ posts, dense, platform }: { posts: Post[]; dense: boolean
             )
           })
         }
-      </PostPages>
+      </ResultPages>
     </div>
   )
 }

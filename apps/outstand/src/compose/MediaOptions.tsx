@@ -2,24 +2,37 @@ import { Button } from "@buildkitgg/shadcn/button"
 import { Input } from "@buildkitgg/shadcn/input"
 import { Label } from "@buildkitgg/shadcn/label"
 import { Slider } from "@buildkitgg/shadcn/slider"
-import { AudioLines, Captions, Crop, Eraser, FlipHorizontal2, Maximize, RotateCcw, RotateCw, Scan } from "lucide-react"
+import { Contrast, Crop, FlipHorizontal2, RotateCcw, RotateCw, Sun, Sunset } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useOrganization } from "../context"
 import { Choice } from "../ui/Choice"
 import { clipStyle, colorFilters, drawOverlay, type MediaEdits } from "./clipExport"
 
-const videoTools = [
-  { Icon: Captions, title: "Generate captions", detail: "Transcribe the audio in this clip." },
-  { Icon: Crop, title: "Smart crop", detail: "Keep the subject in frame." },
-  { Icon: AudioLines, title: "Reduce background noise", detail: "Make voices easier to hear." },
-  { Icon: Maximize, title: "Upscale", detail: "Sharpen the exported clip." }
-]
-
-const photoTools = [
-  { Icon: Scan, title: "Remove background", detail: "Keep the subject and remove the background." },
-  { Icon: Crop, title: "Smart crop", detail: "Fit the subject to each channel." },
-  { Icon: Eraser, title: "Magic erase", detail: "Brush over an unwanted detail." },
-  { Icon: Maximize, title: "Upscale", detail: "Increase resolution up to 4×." }
+const quickEdits = [
+  {
+    Icon: Crop,
+    title: "Square crop",
+    detail: "Frame the center for a square post.",
+    patch: { ratio: "1:1 Square", zoom: 100, positionX: 50, positionY: 50 }
+  },
+  {
+    Icon: Sun,
+    title: "Brighten",
+    detail: "Lift shadows with a brighter exposure.",
+    patch: { brightness: 115, contrast: 95 }
+  },
+  {
+    Icon: Sunset,
+    title: "Warm tones",
+    detail: "Give the colors a softer, warmer look.",
+    patch: { filter: "Warm", saturation: 90 }
+  },
+  {
+    Icon: Contrast,
+    title: "Black and white",
+    detail: "Remove color and increase contrast.",
+    patch: { filter: "Mono", contrast: 110 }
+  }
 ]
 
 export function MediaOverlay({ settings }: { settings: MediaEdits }) {
@@ -104,7 +117,6 @@ function Adjustments({ media, tool, settings, onChange }: MediaOptionsProps) {
 
 export function MediaOptions({ media, tool, settings, onChange: change }: MediaOptionsProps) {
   const { data, draft: p } = useOrganization()
-  const ai = media === "Photo" ? photoTools : videoTools
   const { width, height } = clipStyle(settings)
   const widths = media === "Photo" ? [1440, 1080, 720] : [1080, 720]
   const sizes = widths.map((w) => w + " × " + clipStyle({ ...settings, width: w }).height + " px")
@@ -115,20 +127,26 @@ export function MediaOptions({ media, tool, settings, onChange: change }: MediaO
     <>
       <div>
         <h2 className="text-[22px] font-semibold leading-8">{tool}</h2>
-        {tool === "AI tools" && (
+        {tool === "Quick edits" && (
           <>
-            <small className="block mt-2">AI tools aren’t connected.</small>
+            <small className="block mt-2">Preview an edit. Use Undo to go back.</small>
             <div className="mt-3">
-              {ai.map(({ Icon, title, detail }) => (
-                <div key={title} className="flex gap-[14px] items-center border-b min-h-[100px]">
+              {quickEdits.map(({ Icon, title, detail, patch }) => (
+                <Button
+                  key={title}
+                  variant="ghost"
+                  className="w-full h-auto justify-start gap-3.5 rounded-none border-b min-h-[100px] px-1 text-left whitespace-normal"
+                  aria-label={title}
+                  onClick={() => change(patch)}
+                >
                   <span className="bg-secondary text-secondary-foreground p-3 rounded-lg">
                     <Icon size={15} />
                   </span>
-                  <div>
-                    <h3>{title}</h3>
-                    <small>{detail}</small>
-                  </div>
-                </div>
+                  <span className="grid gap-1">
+                    <strong>{title}</strong>
+                    <small className="text-muted-foreground font-normal">{detail}</small>
+                  </span>
+                </Button>
               ))}
             </div>
           </>

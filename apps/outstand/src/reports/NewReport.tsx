@@ -3,21 +3,35 @@ import { Checkbox } from "@buildkitgg/shadcn/checkbox"
 import { Label } from "@buildkitgg/shadcn/label"
 import { NativeSelect, NativeSelectOption } from "@buildkitgg/shadcn/native-select"
 import { SlidersHorizontal, ChevronLeft } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { createReport } from "../application/reportDrafts"
 import { useOrganization } from "../context"
-import { monthLabel } from "../domain/reports"
+import { monthLabel, periodStart, totals } from "../domain/reports"
 import { measures, reportParts, validLayout, type ReportLayout } from "../domain/reportSettings"
-import { captureResults } from "../domain/reportSnapshot"
+import { measurementPeriod, topPosts } from "../domain/reportSnapshot"
 import { LayoutPicker } from "./LayoutPicker"
+import { dateRange } from "./performance"
 
 type NewReportProps = { parent: string }
 
 export function NewReport({ parent }: NewReportProps) {
-  const { workspaces, draft, change, go, now, data, flush } = useOrganization()
+  const { queries, workspaces, draft, change, go, now, data, flush, retrySave, conflicted } = useOrganization()
   const [workspaceId, pick] = useState(data.selected || draft.workspaceId || workspaces[0]?.id || "")
   const [period, setPeriod] = useState(monthLabel(now))
   const [advanced, configure] = useState(false)
+  const [unsaved, retain] = useState("")
+  const [error, fail] = useState("")
+  const more = useRef<HTMLButtonElement>(null)
+  const optionsGroup = useRef<HTMLFieldSetElement>(null)
+
+  function openLayout(open: boolean) {
+    configure(open)
+    requestAnimationFrame(() => {
+      const target = (open ? optionsGroup : more).current
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: open ? "start" : "nearest" })
+    })
+  }
 
   const [options, update] = useState<ReportLayout>({
     layout: "Visual",
@@ -32,8 +46,15 @@ export function NewReport({ parent }: NewReportProps) {
   const [saving, setSaving] = useState(false)
   const month = period.split(" ")[0]
   const title = month + " in review"
-  const snapshot = captureResults(data, workspaceId, period, now.toISOString())
-  const cover = snapshot?.topPosts.find((p) => p.asset)?.asset
+  const { metrics, months } = measurementPeriod(queries.posts, queries.results(workspaceId), period)
+
+  const periods = new Set([
+    ...Array.from({ length: 12 }, (_, i) => monthLabel(new Date(now.getFullYear(), now.getMonth() - i, 1))),
+    ...months,
+    period
+  ])
+
+  const cover = advanced ? topPosts(queries.posts, metrics).find((p) => p.asset)?.asset : undefined
   const workspace = workspaces.find((c) => c.id === workspaceId)
 
   async function create() {
@@ -43,34 +64,73 @@ export function NewReport({ parent }: NewReportProps) {
 
     setSaving(true)
 
-    try {
-      const created = change(
-        (w) =>
-          createReport(w, { workspaceId, title, period, options, parts }, new Date()) && w.preferences.selectedReport,
-        "Created report"
-      )
+    fail("")
+    let pendingDraft = unsaved
 
-      if (created && (await flush())) {
-        go("09.09", { report: created })
+    const saveFailed = () => {
+      retain(pendingDraft)
+      fail("Couldn’t save the draft. Check your connection and try again.")
+    }
+
+    try {
+      if (!pendingDraft) {
+        const created = change(
+          (w) =>
+            createReport(w, { workspaceId, title, period, options, parts }, new Date()) && w.preferences.selectedReport,
+          "Created report"
+        )
+
+        if (!created) {
+          fail("Couldn’t create a draft for this workspace. Check your settings and try again.")
+
+          return
+        }
+
+        pendingDraft = created
       }
+
+      const saved = await (unsaved ? retrySave() : flush())
+
+      if (saved) {
+        go("09.09", { report: pendingDraft })
+      } else {
+        saveFailed()
+      }
+    } catch {
+      saveFailed()
     } finally {
       setSaving(false)
     }
   }
 
+  const label = unsaved ? "Retry save" : "Create draft"
+
   return (
     <>
-      {advanced ? (
-        <LayoutPicker
-          value={options}
-          onChange={update}
-          month={month}
-          title={title}
-          color={workspace?.colors?.[0]}
-          image={data.media.find((m) => m.id === cover)?.src}
-        />
-      ) : (
-        <div className="grid gap-7 [&_[data-slot=native-select-wrapper]]:w-full [&_select]:h-10 [&_select]:w-full">
+      {unsaved && (
+        <h2>
+          {workspace?.name} / {period}
+        </h2>
+      )}
+      {!unsaved && advanced && (
+        <fieldset
+          ref={optionsGroup}
+          aria-label="Layout, goals and measures"
+          tabIndex={-1}
+          className="motion-safe:animate-reveal outline-none"
+        >
+          <LayoutPicker
+            value={options}
+            onChange={update}
+            month={month}
+            title={title}
+            color={parts.branding ? workspace?.colors?.[0] : undefined}
+            image={data.media.find((m) => m.workspaceId === workspaceId && m.id === cover)?.src}
+          />
+        </fieldset>
+      )}
+      {!unsaved && !advanced && (
+        <div className="grid min-w-0 gap-7 [@media(max-height:850px)]:gap-4 [&_[data-slot=native-select-wrapper]]:w-full [&_select]:h-10 [&_select]:w-full">
           <Label className="grid gap-2">
             Workspace
             <NativeSelect value={workspaceId} onChange={(e) => pick(e.target.value)}>
@@ -84,12 +144,13 @@ export function NewReport({ parent }: NewReportProps) {
           <Label className="grid gap-2">
             Reporting period
             <NativeSelect aria-label="Posts published in" value={period} onChange={(e) => setPeriod(e.target.value)}>
-              {Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - i, 1)).map((date) => (
-                <NativeSelectOption key={monthLabel(date)} value={monthLabel(date)}>
-                  {date.toLocaleDateString("en-US", { month: "long" })} 1–
-                  {new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()}, {date.getFullYear()}
-                </NativeSelectOption>
-              ))}
+              {[...periods]
+                .sort((a, b) => periodStart(b).getTime() - periodStart(a).getTime())
+                .map((option) => (
+                  <NativeSelectOption key={option} value={option}>
+                    {dateRange(option)}
+                  </NativeSelectOption>
+                ))}
             </NativeSelect>
           </Label>
           <Label className="grid gap-2">
@@ -113,18 +174,23 @@ export function NewReport({ parent }: NewReportProps) {
             </NativeSelect>
           </Label>
           <output className="text-muted-foreground text-xs">
-            {snapshot
-              ? "Combined reach of " + snapshot.reach.toLocaleString()
+            {metrics.length > 0
+              ? "Combined reach of " + totals(metrics).reach.toLocaleString()
               : "No measurements for this month. You can add results later."}
           </output>
-          <fieldset className="grid gap-[27px]">
+          <fieldset className="grid gap-[27px] [@media(max-height:850px)]:gap-4">
             <legend className="text-[11px] uppercase tracking-widest font-semibold text-muted-foreground mb-6">
               Include in report
             </legend>
             {reportParts.map(([key, label]) => (
               <Label key={key} className="font-normal text-[15px] gap-3">
                 <Checkbox
-                  checked={key === "deliveryNotes" || key === "boost" ? options[key] : parts[key]}
+                  disabled={key === "topPosts" && !options.sections.includes("Reach")}
+                  checked={
+                    key === "deliveryNotes" || key === "boost"
+                      ? options[key]
+                      : parts[key] && (key !== "topPosts" || options.sections.includes("Reach"))
+                  }
                   onCheckedChange={(v) => {
                     if (key === "deliveryNotes" || key === "boost") {
                       update({ ...options, [key]: v })
@@ -137,14 +203,28 @@ export function NewReport({ parent }: NewReportProps) {
               </Label>
             ))}
           </fieldset>
-          <Button variant="outline" onClick={() => configure(true)}>
+          <Button ref={more} variant="outline" onClick={() => openLayout(true)}>
             <SlidersHorizontal /> Layout, goals and measures
           </Button>
         </div>
       )}
-      <footer className="mt-auto -mx-7 flex justify-end gap-3 px-7 pt-5 border-t">
-        <Button variant="outline" onClick={() => (advanced ? configure(false) : go(parent))}>
-          {advanced ? (
+      {!advanced && !validLayout(options) && (
+        <p role="alert" className="text-destructive">
+          Check the target in Layout, goals and measures.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {conflicted ? "This workspace changed. Close the panel to resolve your changes." : error}
+        </p>
+      )}
+      <footer className="sticky bottom-0 z-10 mt-auto -mx-7 flex flex-wrap justify-end gap-3 px-7 pt-5 pb-7 border-t bg-background">
+        <Button
+          variant="outline"
+          disabled={saving}
+          onClick={() => (advanced && !unsaved ? openLayout(false) : go(parent))}
+        >
+          {advanced && !unsaved ? (
             <>
               <ChevronLeft />
               Back
@@ -153,8 +233,12 @@ export function NewReport({ parent }: NewReportProps) {
             "Cancel"
           )}
         </Button>
-        <Button className="min-w-40" disabled={saving || !workspace || !validLayout(options)} onClick={create}>
-          Create draft
+        <Button
+          className="min-w-40"
+          disabled={saving || !workspace || conflicted || !validLayout(options)}
+          onClick={create}
+        >
+          {saving ? "Saving…" : label}
         </Button>
       </footer>
     </>

@@ -19,6 +19,12 @@ Follow the [local setup](implementation.md#open-a-workspace) to create a develop
 in the same directory. They require Chromium for the installed Playwright version. Set `OUTSTAND_BROWSER` to use
 a specific Chromium executable. The browser checks require the local simulator on 127.0.0.1 at port 4137.
 
+## Check keyboard access and scale
+
+The visual suite also checks the computed accessibility tree for unnamed controls and dialogs, checks for horizontal overflow and presses Tab in the active surface. A completed connection with no controls should focus its confirmation heading. Use a screen reader to check the announced name, role and state when opening and closing dialogs, changing filters and recovering from an invalid entry.
+
+Run `node --test tests/agencyDemo.test.mjs tests/agencyScale.test.mjs` for the [persistent sample](agency-demo.md) and scale checks. The persistence test exercises local D1. The scale test uses a generated document to exercise four years of analytics and 24,480 post edits. Browser tests page and search 5,000 media records and 3,000 conversations. The timings describe a local run and exclude live provider latency.
+
 ## Exercise the workflows
 
 Use `node --test tests/scale.test.mjs tests/partialDelivery.test.mjs` for the large workspace and retry checks. Search runs against 5,000 posts across 50 workspaces in memory. A signed-in browser checks paging and keyboard selection against 55 drafts in D1. The delivery test schedules two local accounts, rejects one destination and retries it twice concurrently. It checks the receipts, inbox and report and verifies that a second organization cannot use those records.

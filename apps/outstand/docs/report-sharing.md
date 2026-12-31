@@ -2,7 +2,9 @@
 
 ## Choose what the client sees
 
-Open **Report options** and choose **Sections and branding** to change the channel results, best posts, comparison, next steps and client colors. Best posts require the reach measure. Preview the report to save the choices. Shared copies and PDFs use the saved options. The PDF repeats the period, workspace and page count and keeps short result rows together.
+In **Client reports**, choose a reporting period, search by title or workspace and filter by status. Escape clears the search. **New report** includes the past twelve months and earlier months with results for the chosen workspace. In a draft, **Undo summary change** restores your commentary after you apply a suggestion. Editing the text clears that option.
+
+Open **Report options** and choose **Sections and branding** to change the channel results, best posts, comparison, next steps and client colors. Best posts require the reach measure. Preview the report to save the choices. Shared copies and PDFs use the saved options. For an editorial report, choose a primary goal and enter a positive whole number as the target. Include that measure to show its target in the reader, shared copy, printout and PDF. The PDF repeats the period, workspace and page count and keeps short result rows together.
 
 ## Share a saved copy
 
@@ -20,6 +22,8 @@ The local sample and authorized organization owners and admins can manage links.
 
 Use **Download PDF** in the reader. The reader and PDF use the same client data. **Report actions** also offers **Print report**. The PDF uses the bundled Inter fonts.
 
+To export analytics, select **PDF report** and choose an account or all accounts. **Export** downloads the selected results as a PDF with totals and a breakdown by post and account. Choose **CSV file** instead for a spreadsheet.
+
 ## Test report delivery
 
 In a draft’s **Delivery preferences**, enter up to ten addresses, separated by commas. Outstand removes duplicates and creates each copy separately. A restricted link still requires one invited reviewer. The sample and signed-in owners can choose **Create test copy**. This captures the current report and attachment setting without changing the schedule or marking the report sent.
@@ -28,7 +32,7 @@ Open **Notifications**, then **Test inbox**, to read the copies and download the
 
 ## Prepare a monthly draft
 
-Each workspace can have one active monthly schedule. In **Delivery schedules**, pause the current schedule before starting another. Pausing also holds automatic delivery for pending monthly reports. Resuming can release these reports. Changing a schedule leaves previously delivered reports intact.
+Open **Delivery schedules** from the reports list and choose a draft by workspace, month and title. Each workspace can have one active monthly schedule. In **Delivery schedules**, pause the current schedule before starting another. Pausing also holds automatic delivery for pending monthly reports. Resuming can release these reports. Changing a schedule leaves previously delivered reports intact.
 
 With review on, you can save a schedule without entering an email address. Saving opens the delivery settings for that same draft. Reloading the page keeps the draft selected.
 

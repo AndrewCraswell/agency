@@ -1,5 +1,9 @@
-import { invitePlatforms, platformName, type Invitation, type Portal } from "../domain/connections.ts"
+import { actionSchema, invitePlatforms, platformName, type Invitation, type Portal } from "../domain/connections.ts"
 import { channels, platformByName, type Organization } from "../domain/model.ts"
+
+export function validStoreDomain(shop: string) {
+  return actionSchema.safeParse({ action: "connect", platform: "shopify", shop }).success
+}
 
 export function accountType(platform: string) {
   switch (platform) {

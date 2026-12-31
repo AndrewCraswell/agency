@@ -37,6 +37,7 @@ import { plusDays, localDate, monday } from "../domain/posts"
 import { matchesAccount } from "../domain/scheduling"
 import { Choice } from "../ui/Choice"
 import { EmptyState } from "../ui/EmptyState"
+import { ResultPages } from "../ui/ResultPages"
 import { Status } from "../ui/Status"
 import { WorkspacePicker } from "../ui/WorkspacePicker"
 import { AccountFilter } from "./AccountFilter"
@@ -50,7 +51,6 @@ import { MissedTime } from "./MissedTime"
 import { PlannerGrid } from "./PlannerGrid"
 import { PostDetails } from "./PostDetails"
 import { PostList } from "./PostList"
-import { PostPages } from "./PostPages"
 import { SavedSchedule } from "./SavedSchedule"
 import { prefs } from "./viewPreference"
 
@@ -513,7 +513,7 @@ export function Planning({ parent }: { parent?: string }) {
       )}
       {writing ? (
         <section className="space-y-6 mt-7 pt-5 border-t">
-          <PostPages
+          <ResultPages
             key={pageKey}
             label="Writing schedule pages"
             renderHeader={(controls) => (
@@ -528,7 +528,7 @@ export function Planning({ parent }: { parent?: string }) {
                 />
               </div>
             )}
-            posts={filtered.toSorted((a, b) => {
+            items={filtered.toSorted((a, b) => {
               const rank = (date: string) => {
                 if (!date) {
                   return 1
@@ -599,7 +599,7 @@ export function Planning({ parent }: { parent?: string }) {
                 </div>
               ))
             }
-          </PostPages>
+          </ResultPages>
         </section>
       ) : (
         <>

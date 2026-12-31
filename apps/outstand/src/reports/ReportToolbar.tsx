@@ -16,7 +16,7 @@ import { useReportContext } from "./useReportContext"
 export function ReportToolbar() {
   const { report, data, account, id, go } = useReportContext()
 
-  const { onDownload, pending, error } = useReportDownload(clientCopy(data, report))
+  const { onDownload, pending, error } = useReportDownload(() => clientCopy(data, report))
   const delivery = id === "09.18"
   const editorial = id === "09.14"
   const highlights = id === "09.11"
@@ -35,7 +35,7 @@ export function ReportToolbar() {
   const showDelivery = data.preferences[reportSetting(report.id, "deliveryNotes")] !== "off"
 
   return (
-    <header className="max-w-[1060px] mx-auto min-h-[86px] py-3 flex flex-wrap items-center gap-4 sm:relative print:hidden">
+    <header className="max-w-[1060px] mx-auto min-h-[86px] py-3 flex flex-wrap items-center gap-4 lg:relative print:hidden">
       <Button
         variant="outline"
         className={backToEditor ? "w-40" : "w-[116px]"}
@@ -44,7 +44,7 @@ export function ReportToolbar() {
         <ChevronLeft />
         {highlights ? "Previous" : returnLabel}
       </Button>
-      <strong className="sm:absolute sm:left-1/2 sm:-translate-x-1/2">{pages.get(id) ?? "1 of 2"}</strong>
+      <strong className="lg:absolute lg:left-1/2 lg:-translate-x-1/2">{pages.get(id) ?? "1 of 2"}</strong>
       <div className="grow" />
       {!delivery && !editorial && (
         <Button variant="outline" className="w-[120px]" onClick={() => go(highlights ? "09.07" : "09.11")}>
@@ -62,7 +62,7 @@ export function ReportToolbar() {
             Print report
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => go("09.07")}>All reports</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => go(summary)}>Summary</DropdownMenuItem>
+          {id !== summary && <DropdownMenuItem onClick={() => go(summary)}>Summary</DropdownMenuItem>}
           {!highlights && <DropdownMenuItem onClick={() => go("09.11")}>Highlights</DropdownMenuItem>}
           {!delivery && showDelivery && <DropdownMenuItem onClick={() => go("09.18")}>Delivery</DropdownMenuItem>}
           {canEdit && (

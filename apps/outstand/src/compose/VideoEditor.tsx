@@ -38,7 +38,7 @@ export function VideoEditor() {
   const [duration, setDuration] = useState(0)
   const [time, show] = useState(0)
   const [playing, play] = useState(false)
-  const [tool, choose] = useState("AI tools")
+  const [tool, choose] = useState("Quick edits")
   const [edits, update] = useState([defaults])
   const [index, select] = useState(0)
   const [exporting, record] = useState(false)

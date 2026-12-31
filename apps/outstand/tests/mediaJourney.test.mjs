@@ -95,6 +95,9 @@ await test("photo edits keep independent history and export every changed photo 
   const page = await localPage(t)
   await openView(page, "03.05")
   const initial = await documentFor(page)
+  await button(page, "Square crop").press("Enter")
+  assert.equal(await page.getByLabel("Crop ratio").inputValue(), "1:1 Square")
+  await button(page, "Undo").click()
   await button(page, "Crop").click()
   const preview = page.locator("main canvas")
   await page.getByLabel("Crop ratio").selectOption("1:1 Square")
@@ -155,4 +158,18 @@ await test("photo edits keep independent history and export every changed photo 
       [1080, 1350]
     ]
   )
+})
+
+await test("video quick edits can be undone or reapplied with the keyboard", async (t) => {
+  const page = await localPage(t)
+  await openView(page, "03.06")
+  const ratio = page.getByLabel("Crop ratio")
+  const initial = await ratio.inputValue()
+  await button(page, "Square crop").press("Enter")
+  assert.equal(await ratio.inputValue(), "1:1 Square")
+  await button(page, "Undo").press("Enter")
+  assert.equal(await ratio.inputValue(), initial)
+  await button(page, "Redo").press("Enter")
+  assert.equal(await ratio.inputValue(), "1:1 Square")
+  await capture(page, "03.06-quick")
 })

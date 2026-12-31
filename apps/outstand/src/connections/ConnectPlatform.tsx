@@ -10,6 +10,7 @@ import { useOrganization } from "../context"
 import { defaultDraft } from "../shell/postNavigation"
 import { providers } from "./BlogSites"
 import { ConnectionPanel } from "./ManagedAccounts"
+import { validStoreDomain } from "./request"
 import { useConnection } from "./useConnection"
 
 type ConnectPlatformProps = { parent: string }
@@ -28,11 +29,13 @@ export function ConnectPlatform({ parent }: ConnectPlatformProps) {
 }
 
 function SampleConnectPlatform({ parent }: ConnectPlatformProps) {
-  const { id, account, workspace, data, go, settings, edit, posts } = useOrganization()
+  const { id, account, workspace, data, go, settings, edit, posts, retrySave } = useOrganization()
   const provider = providers.find((p) => p.route === id)
   const platform = provider?.platform ?? (id === "11.09" ? "TikTok" : "Instagram")
   const { connect, busy, enabled, error } = useConnection(platform, { load: false })
   const [mode, set] = useState("Self-hosted")
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
   const key = platform + "-site-" + workspace.id
 
   const [site, write] = useState(
@@ -63,32 +66,82 @@ function SampleConnectPlatform({ parent }: ConnectPlatformProps) {
     const shop = platform === "Shopify"
     const wix = platform === "Wix"
 
-    const valid = /^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(
-      site
-        .trim()
-        .replace(/^https?:\/\//i, "")
-        .replace(/\/$/, "")
-    )
+    const valid = shop
+      ? validStoreDomain(site)
+      : /^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(
+          site
+            .trim()
+            .replace(/^https?:\/\//i, "")
+            .replace(/\/$/, "")
+        )
+
+    const invalid = !!site && !valid
+
+    const save = async (form: HTMLFormElement) => {
+      if (!valid || saving) {
+        return
+      }
+
+      setSaving(true)
+      setFailed(false)
+
+      try {
+        settings(key, site.trim())
+        const saved = await retrySave()
+
+        if (saved && form.isConnected) {
+          go(parent)
+        } else if (!saved) {
+          setFailed(true)
+        }
+      } finally {
+        setSaving(false)
+      }
+    }
 
     const address = (
-      <Label className="grid gap-2 text-[13px]">
-        {shop ? "Store domain" : "Site URL"}
-        <span className="relative">
-          <Input
-            value={site}
-            placeholder={shop ? "your-store.myshopify.com" : workspace.site || "https://"}
-            onChange={(e) => write(e.target.value)}
-            maxLength={250}
-            className="h-10 pr-10 font-normal shadow-none"
-            autoComplete="off"
-          />
-          {shop ? (
-            <ShoppingBag className="absolute right-3 top-3 size-4 text-muted-foreground" />
-          ) : (
-            <Globe className="absolute right-3 top-3 size-4 text-muted-foreground" />
-          )}
-        </span>
-      </Label>
+      <form
+        id="site-address"
+        className="grid gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save(event.currentTarget)
+        }}
+      >
+        <Label className="grid gap-2 text-[13px]">
+          {shop ? "Store domain" : "Site URL"}
+          <span className="relative">
+            <Input
+              value={site}
+              disabled={saving}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? "address-hint" : undefined}
+              placeholder={shop ? "your-store.myshopify.com" : workspace.site || "https://"}
+              onChange={(e) => write(e.target.value)}
+              maxLength={250}
+              className="h-10 pr-10 font-normal shadow-none"
+              autoComplete="off"
+            />
+            {shop ? (
+              <ShoppingBag className="absolute right-3 top-3 size-4 text-muted-foreground" />
+            ) : (
+              <Globe className="absolute right-3 top-3 size-4 text-muted-foreground" />
+            )}
+          </span>
+        </Label>
+        {invalid && (
+          <output id="address-hint" className="text-destructive">
+            {shop
+              ? "Enter a store domain such as your-store.myshopify.com."
+              : "Enter the site’s domain without a path, such as example.com."}
+          </output>
+        )}
+        {failed && (
+          <small className="text-destructive" role="alert">
+            Couldn’t save this address. Check your connection and try again.
+          </small>
+        )}
+      </form>
     )
 
     return (
@@ -170,19 +223,12 @@ function SampleConnectPlatform({ parent }: ConnectPlatformProps) {
             )}
           </div>
         )}
-        <footer className="flex mt-auto border-t pt-[22px] gap-3 justify-end [&>button]:text-[13px]">
-          <Button variant="outline" className="w-[86px]" onClick={() => go(parent)}>
+        <footer className="flex flex-wrap mt-auto border-t pt-[22px] gap-3 justify-end [&>button]:text-[13px]">
+          <Button variant="outline" className="w-[86px]" disabled={saving} onClick={() => go(parent)}>
             Cancel
           </Button>
-          <Button
-            className="w-40"
-            disabled={!valid}
-            onClick={() => {
-              settings(key, site.trim())
-              go(parent)
-            }}
-          >
-            Save site address
+          <Button className="w-40" disabled={!valid || saving} aria-busy={saving} form="site-address" type="submit">
+            {saving ? "Saving…" : "Save site address"}
           </Button>
         </footer>
       </>

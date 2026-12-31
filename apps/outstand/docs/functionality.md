@@ -2,6 +2,10 @@
 
 This inventory compares the implementation with the [release features](feature-spec.md) and [access model](plans-and-access.md). It separates actions that save in D1 from actions that reach clients or connected services. See [organization access and account connections](organization-access.md) for the signed-in workflows.
 
+## Try a local client workflow
+
+The [agency demo](agency-demo.md) links six months of post revisions, approvals, conversations and paid and organic results to client reports. Media and conversation lists display up to 24 records per page. Search applies across the full selection. The [settings guide](settings.md) explains which changes persist in the sample.
+
 ## Complete the first real client workflow
 
 | Area | Works today | Still to implement |

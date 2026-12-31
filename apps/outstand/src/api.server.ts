@@ -142,7 +142,10 @@ export async function api(request: Request, bindings: Bindings) {
     return apiProblem(401, "unauthorized", "Sign in required.")
   }
 
-  if (demo && !key && request.method !== "GET") {
+  const openAgency =
+    url.pathname === "/api/sample" && request.method === "POST" && url.searchParams.get("open") === "agency"
+
+  if (demo && !key && request.method !== "GET" && !openAgency) {
     return error("Open the sample first", 401)
   }
 
@@ -178,7 +181,7 @@ export async function api(request: Request, bindings: Bindings) {
     return context && user ? manageOrganizations(request, env.DB, user, context) : forbidden()
   }
 
-  const organizationId = actor?.organizationId ?? (preview ? "preview:" : "demo:") + cookie
+  const organizationId = actor?.organizationId ?? (preview ? "agency:" : "demo:") + cookie
   const headers = new Headers({ "cache-control": "private, no-store" })
 
   if (demo && !key) {
@@ -190,9 +193,11 @@ export async function api(request: Request, bindings: Bindings) {
       return error("Samples are only available outside signed-in organizations.", 403)
     }
 
-    headers.set(
+    headers.append(
       "Set-Cookie",
-      "outstand_preview=" + (preview ? "0" : "1") + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000"
+      "outstand_preview=" +
+        (preview && !openAgency ? "0" : "1") +
+        "; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000"
     )
 
     return new Response(null, { status: 204, headers })

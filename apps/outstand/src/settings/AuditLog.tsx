@@ -75,7 +75,10 @@ export function AuditLog() {
         <Popover>
           <PopoverTrigger
             render={
-              <Button className="w-[290px] mr-[20.6%] justify-between font-normal shadow-none h-10" variant="outline">
+              <Button
+                className="w-[290px] max-w-full xl:mr-[20.6%] justify-between font-normal shadow-none h-10"
+                variant="outline"
+              >
                 {start || end ? (start || "Beginning") + " – " + (end || "Today") : "All dates"}
                 <Calendar />
               </Button>
@@ -91,6 +94,7 @@ export function AuditLog() {
               Through
               <Input type="date" value={end} min={start} max={localDate(now)} onChange={(e) => until(e.target.value)} />
             </Label>
+            {start && end && start > end && <p role="alert">Choose an end date on or after the start date.</p>}
             <Button
               variant="outline"
               onClick={() => {
@@ -103,7 +107,7 @@ export function AuditLog() {
           </PopoverContent>
         </Popover>
       </header>
-      <div className="grid min-[1120px]:grid-cols-[1.25fr_1fr_0.75fr_auto] sm:grid-cols-2 gap-4 mb-[59px] [&_select]:shadow-none">
+      <div className="grid min-[1280px]:grid-cols-[1.25fr_1fr_0.75fr_auto] sm:grid-cols-2 gap-4 mb-[59px] [&_select]:shadow-none">
         <Choice
           label="Workspace"
           value={workspaceName}
@@ -129,7 +133,10 @@ export function AuditLog() {
           Export CSV
         </Button>
       </div>
-      <Table className="min-w-[640px] table-fixed [&_td]:whitespace-normal [&_td]:wrap-anywhere [&_td]:px-3 [&_th]:px-3 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground">
+      <Table
+        aria-label="Organization activity"
+        className="min-w-[640px] table-fixed [&_td]:whitespace-normal [&_td]:wrap-anywhere [&_td]:px-3 [&_th]:px-3 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground"
+      >
         <TableHeader className="bg-muted/80 h-11">
           <TableRow>
             {headings.map((title, i) => (
@@ -152,6 +159,7 @@ export function AuditLog() {
           ))}
         </TableBody>
       </Table>
+      <output className="sr-only">{matches.length} matching activity records</output>
       {matches.length > limit && (
         <Button variant="ghost" className="mx-auto flex text-primary text-[13px]" onClick={() => show(limit + 7)}>
           Show more activity

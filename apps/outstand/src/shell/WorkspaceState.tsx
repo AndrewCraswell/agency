@@ -9,6 +9,7 @@ export function LoadingWorkspace() {
       aria-busy="true"
       aria-label="Loading workspace"
     >
+      <output className="sr-only">Loading workspace…</output>
       <aside aria-hidden className="hidden md:grid auto-rows-min gap-4 bg-sidebar border-r p-4">
         <Skeleton className="h-8 w-28" />
         <Skeleton className="h-10" />

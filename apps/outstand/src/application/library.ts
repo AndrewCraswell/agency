@@ -4,6 +4,10 @@ import { createPost } from "../domain/posts.ts"
 type Asset = Organization["media"][number]
 
 export function matchesMedia(item: Asset, query: string, workspace = "") {
+  if (!query.trim()) {
+    return true
+  }
+
   const fields = [
     item.name,
     item.alt,

@@ -35,16 +35,15 @@ import { useOrganization } from "../context"
 import { invitePlatforms, platformName } from "../domain/connections"
 import { platformByName, channels, sites, type Organization } from "../domain/model"
 import { createPost } from "../domain/posts"
-import { matchesAccount } from "../domain/scheduling"
 import { searchMatch } from "../shell/searchMatch"
 import { Choice } from "../ui/Choice"
 import { Initials } from "../ui/Face"
 import { WorkspacePicker } from "../ui/WorkspacePicker"
 import { DestinationList } from "./DestinationList"
-import { blockedBy, connectionHealth } from "./health"
+import { accountActivity, connectionHealth } from "./health"
 import { PendingRequest } from "./PendingRequest"
 import { PlatformIcon } from "./PlatformIcon"
-import { accountType, expiryDate, invitationPath } from "./request"
+import { accountType, expiryDate, invitationPath, validStoreDomain } from "./request"
 import { CopyPortalLink } from "./RequestDraft"
 import { RequestProgress } from "./RequestProgress"
 import { useConnection } from "./useConnection"
@@ -117,7 +116,9 @@ export function Feedback({ service }: { service: Service }) {
   )
 }
 
-export function Options({ service }: { service: Service }) {
+type OptionsProps = { service: Service; onSelected?: () => void }
+
+export function Options({ service, onSelected }: OptionsProps) {
   const {
     state: { connection, options },
     perform,
@@ -138,9 +139,16 @@ export function Options({ service }: { service: Service }) {
         <DestinationList options={options} ids={ids} choose={choose} busy={busy} />
         <Button
           disabled={busy || service.reading || !!service.refreshError || !ids.length}
-          onClick={() => perform({ action: "select", connection, options: ids })}
+          aria-busy={busy}
+          onClick={async () => {
+            const response = await perform({ action: "select", connection, options: ids })
+
+            if (response?.ok) {
+              onSelected?.()
+            }
+          }}
         >
-          Connect selected ({ids.length})
+          {busy ? "Connecting…" : "Connect selected (" + ids.length + ")"}
         </Button>
       </CardContent>
     </Card>
@@ -148,10 +156,9 @@ export function Options({ service }: { service: Service }) {
 }
 
 function AccountActions({ entry, service }: { entry: Account; service: Service }) {
-  const { modals } = useOrganization()
+  const { modals, now } = useOrganization()
   const { perform, busy, state } = service
   const { id: account, name, platform } = entry
-  const { now } = useOrganization()
   const { reconnect } = connectionHealth(entry, now)
   const disabled = busy || state.pending.includes(account)
   const reconnectUrl = "/accounts/choose-who-signs-in?reconnect=" + encodeURIComponent(account)
@@ -246,16 +253,21 @@ function AccountActions({ entry, service }: { entry: Account; service: Service }
 
 function Invitations({ service }: { service: Service }) {
   const { state, perform, busy, reading } = service
-  const { modals, workspace, go } = useOrganization()
+  const { modals, workspace, go, highlighted } = useOrganization()
 
   const pending = (status: string) => (status === "pending" ? "Waiting for the client" : "Not connected")
 
   return (
     <div className="grid gap-5">
       <h2 id="requests-title">{workspace.name}</h2>
-      {!reading && !state.warning && !state.invites.length && <p>No requests yet.</p>}
+      {!reading && !service.error && !state.warning && !state.invites.length && <p>No requests yet.</p>}
       {state.invites.map((item) => (
-        <section key={item.id} className="connection-surface grid gap-4 border-b pb-6 last:border-0">
+        <section
+          key={item.id}
+          {...searchMatch(item.id === highlighted)}
+          aria-label={"Connection request for " + (item.recipient || workspace.name)}
+          className="connection-surface grid gap-4 border-b pb-6 last:border-0"
+        >
           <div className="flex items-center justify-between gap-2">
             <b>
               {item.steps.filter((step) => step.connected).length} of {item.steps.length} connected
@@ -358,15 +370,16 @@ type AccountRowProps = {
   name: string
   platform: string
   status: string
-  posts?: number
+  posts?: string
   sender?: string
   children: ReactNode
 }
 
 function AccountRow({ name, platform, status, posts, sender, children, highlighted }: AccountRowProps) {
   const waiting = status === "Waiting for client"
-  const reconnect = status === "Reconnect" || status === "Expired"
-  const accountColor = status === "Connected" ? "bg-green-700" : "bg-amber-600"
+  const reconnect = ["Reconnect", "Expired", "Disconnected"].includes(status)
+  const color = status === "Connected" ? "bg-green-700" : "bg-amber-600"
+  const accountColor = reconnect ? "bg-destructive" : color
 
   const description =
     platform === "Google Business" ? "Google Business location" : platform + " " + accountType(platform)
@@ -386,12 +399,16 @@ function AccountRow({ name, platform, status, posts, sender, children, highlight
         </span>
       </TableCell>
       <TableCell>
-        <Badge variant="outline" className="rounded-full">
+        <Badge variant="outline" className="rounded-full font-normal">
           <span className={"size-1.5 rounded-full " + (waiting ? "bg-blue-600" : accountColor)} />
           {reconnect ? "Disconnected" : status}
         </Badge>
       </TableCell>
-      <TableCell className={posts ? "text-muted-foreground max-md:col-span-2" : "text-muted-foreground max-md:hidden"}>
+      <TableCell
+        className={
+          posts ? "max-md:col-span-2" + (reconnect ? " text-destructive" : "") : "text-muted-foreground max-md:hidden"
+        }
+      >
         <span className="md:hidden">Posts </span>
         {posts || "None"}
       </TableCell>
@@ -431,7 +448,8 @@ export function ManagedAccounts() {
 
   const issues = destinations.filter((item) => connectionHealth(item, now).reconnect)
   const disconnected = issues.filter((item) => connectionHealth(item, now).expired)
-  const held = data.posts.filter((p) => disconnected.some((a) => blockedBy(p, a, state.accounts)))
+  const activity = accountActivity(data.posts, destinations, disconnected, workspace.id)
+  const ready = !reading && !service.error && !state.warning
   const filtered = filter === "Needs action" ? issues : []
   const rows = filter === "All accounts" ? destinations : filtered
   const requests = blog ? [] : state.invites.filter((item) => item.status === "pending" && item.inviteUrl)
@@ -473,8 +491,20 @@ export function ManagedAccounts() {
           {blog ? "Connect a site" : "Connect an account"}
         </Button>
       </header>
-      <Tabs value={id} onValueChange={(page) => go(page)} className="overflow-x-auto">
-        <TabsList variant="line" className="sm:gap-8">
+      <Tabs
+        value={id}
+        onValueChange={(page) => {
+          search("")
+          changeFilter("All accounts")
+          go(page)
+        }}
+        className="overflow-x-auto"
+      >
+        <TabsList
+          variant="line"
+          aria-label="Publishing destinations"
+          className="sm:gap-8 [&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary"
+        >
           <TabsTrigger value="11.01">Social accounts</TabsTrigger>
           <TabsTrigger value="05.01">Blog sites</TabsTrigger>
           <TabsTrigger value="11.06">Access requests</TabsTrigger>
@@ -489,8 +519,8 @@ export function ManagedAccounts() {
             <b>
               {disconnected.map((a) => a.platform).join(", ")} {disconnected.length === 1 ? "is" : "are"} disconnected.
             </b>{" "}
-            {held.length
-              ? held.length + (held.length === 1 ? " post is on hold." : " posts are on hold.")
+            {activity.held
+              ? activity.held + (activity.held === 1 ? " post is on hold." : " posts are on hold.")
               : "Reconnect to resume publishing."}
           </AlertDescription>
           {filter !== "Needs action" && (
@@ -517,8 +547,9 @@ export function ManagedAccounts() {
               <Button
                 variant="outline"
                 key={b.id}
+                disabled={busy || !destinations.some((a) => a.id === b.accountId)}
                 onClick={() => {
-                  const destination = rows.find((a) => a.id === b.accountId)
+                  const destination = destinations.find((a) => a.id === b.accountId)
 
                   if (!destination) {
                     return
@@ -544,7 +575,7 @@ export function ManagedAccounts() {
           <TabsList
             variant="line"
             aria-label="Account status"
-            className="[&_[role=tab]]:text-[13px] max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]]:px-1"
+            className="[&_[data-active]]:text-primary [&_[data-active]]:after:bg-primary [&_[role=tab]]:text-[13px] max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]]:px-1"
           >
             <TabsTrigger value="All accounts">
               All <small>{destinations.length + waiting.length}</small>
@@ -563,6 +594,13 @@ export function ManagedAccounts() {
           <Search className="absolute top-1/2 -translate-y-1/2 left-3 size-4 text-muted-foreground pointer-events-none" />
           <Input
             type="search"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && query) {
+                event.preventDefault()
+                event.stopPropagation()
+                search("")
+              }
+            }}
             ref={searchField}
             aria-label="Search accounts"
             placeholder="Search accounts"
@@ -573,7 +611,11 @@ export function ManagedAccounts() {
         </div>
       </div>
       <div className="connection-surface rounded-xl border overflow-hidden">
-        <Table className="max-md:block max-md:[&_td]:p-0 md:[&_td]:px-4 [&_th]:px-4 md:[&_td]:h-14 [&_th]:text-xs [&_th]:text-muted-foreground text-[13px]">
+        <Table
+          aria-label={blog ? "Blog sites" : "Social accounts"}
+          aria-busy={reading}
+          className="max-md:block max-md:[&_td]:p-0 md:[&_td]:px-4 [&_th]:px-4 md:[&_td]:h-14 [&_th]:text-xs [&_th]:text-muted-foreground text-[13px]"
+        >
           <TableHeader className="max-md:sr-only">
             <TableRow className="bg-muted/50">
               <TableHead>Account</TableHead>
@@ -591,7 +633,7 @@ export function ManagedAccounts() {
                 name={item.name}
                 platform={item.platform}
                 status={connectionHealth(item, now).label}
-                posts={data.posts.filter((post) => matchesAccount(post, item, state.accounts)).length}
+                posts={activity.label(item.id)}
               >
                 <AccountActions entry={item} service={service} />
               </AccountRow>
@@ -619,7 +661,7 @@ export function ManagedAccounts() {
           </TableBody>
         </Table>
       </div>
-      {term && (
+      {term && ready && (
         <output className="flex gap-3 items-center">
           {results.length + outstanding.length === 0
             ? "No matching accounts."
@@ -636,9 +678,9 @@ export function ManagedAccounts() {
           </Button>
         </output>
       )}
-      {!term && !reading && filter === "Needs action" && !rows.length && <p>No accounts need attention.</p>}
-      {!term && !reading && filter === "Waiting for client" && !waiting.length && <p>No pending accounts.</p>}
-      {!term && filter === "All accounts" && !destinations.length && !waiting.length && !reading && (
+      {!term && ready && filter === "Needs action" && !rows.length && <p>No accounts need attention.</p>}
+      {!term && ready && filter === "Waiting for client" && !waiting.length && <p>No pending accounts.</p>}
+      {!term && ready && filter === "All accounts" && !destinations.length && !waiting.length && (
         <p className="text-muted-foreground">
           No {blog ? "sites" : "social accounts"} connected for {workspace.name}.
         </p>
@@ -661,6 +703,8 @@ export function ConnectionPanel({ initial = "" }: { initial?: string }) {
   const platform = existing?.platform ?? choice
   const connectLabel = existing ? "Reconnect" : "Connect " + platform
   const [shop, write] = useState("")
+  const needsDomain = platform === "Shopify"
+  const invalidShop = needsDomain && !validStoreDomain(shop)
   const service = useConnection(platform)
   const { result, busy, enabled, connect, state } = service
   const back = blog || sites.includes(platform) ? "05.01" : "11.01"
@@ -690,7 +734,10 @@ export function ConnectionPanel({ initial = "" }: { initial?: string }) {
     return (
       <>
         <Feedback service={service} />
-        <Options key={state.connection} service={service} />
+        <Options key={state.connection} service={service} onSelected={() => go(back)} />
+        {!service.reading && !state.options.length && !service.error && !result?.code && (
+          <output>No accounts are waiting for selection.</output>
+        )}
         <Button onClick={() => go(back)}>Back to accounts</Button>
       </>
     )
@@ -749,19 +796,31 @@ export function ConnectionPanel({ initial = "" }: { initial?: string }) {
         </Label>
       )}
       {platform === "Shopify" && (
-        <Label className="grid gap-2">
-          Store domain
-          <Input placeholder="your-store.myshopify.com" required value={shop} onChange={(e) => write(e.target.value)} />
-        </Label>
+        <div className="grid gap-2">
+          <Label htmlFor="shop-domain">Store domain</Label>
+          <Input
+            id="shop-domain"
+            placeholder="your-store.myshopify.com"
+            required
+            value={shop}
+            onChange={(e) => write(e.target.value)}
+            aria-invalid={invalidShop && !!shop}
+            aria-describedby="shop-instructions"
+            autoComplete="off"
+          />
+          <small id="shop-instructions" className={invalidShop && shop ? "text-destructive" : "text-muted-foreground"}>
+            Enter your store name followed by .myshopify.com without https:// or a path.
+          </small>
+        </div>
       )}
       <Feedback service={service} />
-      <div className="flex gap-3 justify-end">
+      <div className="flex flex-wrap gap-3 justify-end">
         <Button variant="outline" onClick={() => go(back)}>
           Cancel
         </Button>
-        <Button disabled={!enabled || busy || (platform === "Shopify" && !shop.trim())} onClick={start}>
+        <Button disabled={!enabled || busy || invalidShop || service.reading} aria-busy={busy} onClick={start}>
           <ExternalLink />
-          {connectLabel}
+          {busy ? "Connecting…" : connectLabel}
         </Button>
       </div>
     </div>

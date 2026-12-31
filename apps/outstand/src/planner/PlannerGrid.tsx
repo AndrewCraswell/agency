@@ -27,10 +27,10 @@ import { Artwork } from "../ui/Artwork"
 import { Face } from "../ui/Face"
 import { PostPopover } from "../ui/PostPopover"
 import { PostRow } from "../ui/PostRow"
+import { ResultPages } from "../ui/ResultPages"
 import { Status, statusColor } from "../ui/Status"
 import { hourlyPlacement, hourPosition } from "./calendar"
 import { Channels } from "./Channels"
-import { PostPages } from "./PostPages"
 import { Reschedule } from "./Reschedule"
 import { useCalendarMove } from "./useCalendarMove"
 
@@ -670,7 +670,7 @@ export function PlannerGrid({
             </div>
             <div className="grid gap-3.5 mt-0.5 mb-[22px] max-h-[446px] overflow-y-auto">
               {drafts.length ? (
-                <PostPages posts={drafts} label="Unscheduled drafts">
+                <ResultPages items={drafts} label="Unscheduled drafts">
                   {(page) =>
                     page.map((p) => (
                       <Button
@@ -691,7 +691,7 @@ export function PlannerGrid({
                       </Button>
                     ))
                   }
-                </PostPages>
+                </ResultPages>
               ) : (
                 <p>No unscheduled drafts.</p>
               )}
@@ -727,13 +727,13 @@ export function PlannerGrid({
         <section className="grid gap-1 pt-1">
           {compact && <Legend compact />}
           {(!short || content !== "Day notes") && <h2>Other dates and unscheduled drafts</h2>}
-          <PostPages posts={posts.filter((p) => !dates.has(p.date.slice(0, 10)))} label="Other posts">
+          <ResultPages items={posts.filter((p) => !dates.has(p.date.slice(0, 10)))} label="Other posts">
             {(page) =>
               page.map((p) => (
                 <PostRow key={p.id} post={p} view={canEditPost(account.session, p.status) ? undefined : "02.09"} />
               ))
             }
-          </PostPages>
+          </ResultPages>
         </section>
       )}
     </>

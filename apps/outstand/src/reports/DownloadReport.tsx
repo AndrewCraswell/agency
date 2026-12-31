@@ -5,7 +5,7 @@ import type { ClientCopy } from "../domain/clientCopy"
 
 type DownloadReportProps = { copy: ClientCopy }
 
-export function useReportDownload(copy: ClientCopy) {
+export function useReportDownload(source: () => ClientCopy) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
 
@@ -15,6 +15,7 @@ export function useReportDownload(copy: ClientCopy) {
 
     try {
       const { reportPdf } = await import("./reportPdf")
+      const copy = source()
       const blob = await reportPdf(copy)
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement("a")
@@ -33,7 +34,7 @@ export function useReportDownload(copy: ClientCopy) {
 }
 
 export function DownloadReport({ copy }: DownloadReportProps) {
-  const { pending, error, onDownload } = useReportDownload(copy)
+  const { pending, error, onDownload } = useReportDownload(() => copy)
 
   return (
     <div className="flex flex-wrap items-center gap-2">

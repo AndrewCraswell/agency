@@ -70,7 +70,8 @@ export function validLayout(value: ReportLayout) {
     (value.comparisonMonths === undefined ||
       (Number.isInteger(value.comparisonMonths) && value.comparisonMonths > 0 && value.comparisonMonths <= 120)) &&
     !!value.sections.length &&
-    (!value.target || (Number.isSafeInteger(Number(value.target)) && Number(value.target) > 0))
+    (!value.target ||
+      (/^\d+$/.test(value.target) && Number.isSafeInteger(Number(value.target)) && Number(value.target) > 0))
   )
 }
 

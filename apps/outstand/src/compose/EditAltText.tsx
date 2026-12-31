@@ -1,7 +1,7 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { Label } from "@buildkitgg/shadcn/label"
 import { Textarea } from "@buildkitgg/shadcn/textarea"
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react"
+import { ChevronLeft, ChevronRight, ImageIcon } from "lucide-react"
 import { useState } from "react"
 import { useOrganization } from "../context"
 import { Artwork } from "../ui/Artwork"
@@ -19,6 +19,8 @@ export function EditAltText({ parent }: { parent: string }) {
   )
 
   const alt = texts[i]
+  const original = data.media.find((m) => m.id === assets[i])?.alt.trim()
+  const [previous, remember] = useState<{ index: number; text: string }>()
 
   const { editable } = usePostAccess()
 
@@ -36,15 +38,39 @@ export function EditAltText({ parent }: { parent: string }) {
         <Textarea
           className="min-h-[149px] p-4 font-normal md:text-[15px] resize-none rounded-xl shadow-none"
           value={alt}
-          onChange={(e) => describe(texts.with(i, e.target.value))}
+          onChange={(e) => {
+            remember(undefined)
+            describe(texts.with(i, e.target.value))
+          }}
         />
       </Label>
       <div className="grid gap-2 mt-3">
-        <Button variant="secondary" className="w-[230px]" disabled>
-          <Sparkles />
-          Suggest with AI
-        </Button>
-        <small>AI suggestions aren’t connected.</small>
+        {previous?.index === i && (
+          <Button
+            variant="secondary"
+            className="w-fit"
+            onClick={() => {
+              describe(texts.with(i, previous.text))
+              remember(undefined)
+            }}
+          >
+            Undo replacement
+          </Button>
+        )}
+        {previous?.index !== i && original && original !== alt && (
+          <Button
+            variant="secondary"
+            className="w-fit"
+            onClick={() => {
+              remember({ index: i, text: alt })
+              describe(texts.with(i, original))
+            }}
+          >
+            <ImageIcon />
+            Use library description
+          </Button>
+        )}
+        <small>Describe what someone needs to know about this photo in the context of your post.</small>
       </div>
       <div className="flex items-center gap-3">
         <small>

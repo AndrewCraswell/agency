@@ -10,6 +10,7 @@ import { canSchedule } from "../domain/identity"
 import { mediaTypes } from "../domain/media"
 import { Choice } from "../ui/Choice"
 import { EmptyState } from "../ui/EmptyState"
+import { ResultPages } from "../ui/ResultPages"
 import { WorkspacePicker } from "../ui/WorkspacePicker"
 import { ImportSources } from "./ImportSources"
 import { formatOf, MediaItem } from "./MediaItem"
@@ -199,9 +200,9 @@ function MediaLibrary() {
             : "grid divide-y motion-safe:animate-reveal"
         }
       >
-        {matches.map((m) => (
-          <MediaItem key={m.id} image={m} grid={layout === "Grid"} mixed={mixed} />
-        ))}
+        <ResultPages items={matches} label="Media pages" key={JSON.stringify([folder, format, source, q, sort])}>
+          {(items) => items.map((m) => <MediaItem key={m.id} image={m} grid={layout === "Grid"} mixed={mixed} />)}
+        </ResultPages>
       </div>
       {!media.length && (
         <EmptyState

@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@buildkitgg/shadcn/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@buildkitgg/shadcn/avatar"
 import { Coffee, Croissant, BookOpen, Leaf, Wine, Sun } from "lucide-react"
 import { useOrganization } from "../context"
 import type { Workspace } from "../domain/model"
@@ -48,9 +48,18 @@ export function WorkspaceMark({
   return <Initials name={name} large={large} />
 }
 
-export function Initials({ name, large = false }: { name: string; large?: boolean }) {
+export function ProfileAvatar({ name, photo }: { name: string; photo?: string }) {
+  const { data, account } = useOrganization()
+  const id = photo ?? data.preferences.sampleProfilePhoto
+  const src = account.demo && id ? data.media.find((m) => m.id === id)?.src : undefined
+
+  return <Initials name={name} large src={src} />
+}
+
+export function Initials({ name, large = false, src }: { name: string; large?: boolean; src?: string }) {
   return (
     <Avatar size={large ? "default" : "sm"}>
+      {src && <AvatarImage src={src} alt="" className="object-cover" />}
       <AvatarFallback>
         {name
           .split(" ")

@@ -822,7 +822,10 @@ await test("switch workspaces, verify compact aligned media, and open a separate
   await button(page, "Show less").click()
   assert.deepEqual(await mediaBoxes(), preview)
   await button(page, "Account").click()
-  await Promise.all([page.waitForEvent("load"), page.getByRole("menuitem", { name: "Open separate sample" }).click()])
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("menuitem", { name: "Explore six months of work" }).click()
+  ])
   await page.getByRole("menu").waitFor({ state: "hidden" })
   await page.waitForLoadState("domcontentloaded")
   await button(page, "Account").click()

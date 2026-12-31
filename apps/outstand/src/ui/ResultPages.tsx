@@ -1,37 +1,40 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useRef, useState, type ReactNode } from "react"
-import type { Post } from "../domain/model"
 
-type Props = {
-  posts: Post[]
+type ResultPagesProps<T> = {
+  active?: T
+  onPageChange?: (first: T) => void
+  items: T[]
   label: string
   renderHeader?: (controls?: ReactNode) => ReactNode
-  children: (page: Post[]) => ReactNode
+  children: (page: T[]) => ReactNode
 }
 
 const pageSize = 24
 
-export function PostPages({ posts, label, renderHeader, children }: Props) {
+export function ResultPages<T>({ items, label, renderHeader, children, active, onPageChange }: ResultPagesProps<T>) {
   const [requested, setRequested] = useState(0)
   const start = useRef<HTMLOutputElement>(null)
 
-  if (posts.length <= pageSize) {
+  if (items.length <= pageSize) {
     return (
       <>
         {renderHeader?.()}
-        {children(posts)}
+        {children(items)}
       </>
     )
   }
 
-  const last = Math.floor((posts.length - 1) / pageSize)
-  const page = Math.min(requested, last)
+  const last = Math.floor((items.length - 1) / pageSize)
+  const position = active === undefined ? -1 : items.indexOf(active)
+  const page = position < 0 ? Math.min(requested, last) : Math.floor(position / pageSize)
   const first = page * pageSize
-  const end = Math.min(first + pageSize, posts.length)
+  const end = Math.min(first + pageSize, items.length)
 
   function move(next: number) {
     setRequested(next)
+    onPageChange?.(items[next * pageSize])
     start.current?.focus({ preventScroll: true })
     start.current?.scrollIntoView({ block: "nearest" })
   }
@@ -39,7 +42,7 @@ export function PostPages({ posts, label, renderHeader, children }: Props) {
   const controls = (
     <nav aria-label={label} className="col-span-full flex items-center justify-end gap-1 text-muted-foreground text-xs">
       <output ref={start} tabIndex={-1} className="mr-2 rounded focus-visible:outline-ring">
-        {first + 1}–{end} of {posts.length}
+        {first + 1}–{end} of {items.length}
       </output>
       <Button
         variant="outline"
@@ -65,7 +68,7 @@ export function PostPages({ posts, label, renderHeader, children }: Props) {
   return (
     <>
       {renderHeader ? renderHeader(controls) : controls}
-      {children(posts.slice(first, end))}
+      {children(items.slice(first, end))}
     </>
   )
 }

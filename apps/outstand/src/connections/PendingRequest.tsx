@@ -8,7 +8,7 @@ import { expiryDate } from "./request"
 import { CopyPortalLink } from "./RequestDraft"
 
 export function PendingRequest({ item }: { item: Invitation }) {
-  const { workspace, go } = useOrganization()
+  const { workspace, reveal } = useOrganization()
 
   if (!item.inviteUrl) {
     return null
@@ -45,7 +45,12 @@ export function PendingRequest({ item }: { item: Invitation }) {
           Preview portal
         </a>
         <CopyPortalLink link={item.inviteUrl} />
-        <Button variant="ghost" size="sm" onClick={() => go("11.06")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={"Details for " + (item.recipient || workspace.name)}
+          onClick={() => reveal("11.06", item.id)}
+        >
           Details
         </Button>
       </div>

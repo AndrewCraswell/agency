@@ -41,7 +41,8 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
                 aria-pressed={selected}
                 aria-label={layout}
                 className={
-                  "min-w-0 h-auto block p-3.5 text-left whitespace-normal " + (selected ? "border-primary" : "")
+                  "min-w-0 h-auto block px-[13px] py-3.5 shadow-none text-left whitespace-normal " +
+                  (selected ? "border-primary" : "")
                 }
                 onClick={() => update({ layout })}
               >
@@ -52,7 +53,7 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
                       <span className="font-serif text-base leading-[18px] line-clamp-2 wrap-anywhere">
                         {visual ? month + " in review" : title}
                       </span>
-                      <span className="h-1 bg-[#c8b9a8]" />
+                      <span className="h-1 w-[90%] bg-[#c8b9a8]" />
                       <span className="h-1 bg-[#c8b9a8]" />
                       <span className="h-1 w-2/3 bg-[#c8b9a8]" />
                     </span>
@@ -73,7 +74,7 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
       </fieldset>
       <fieldset>
         <legend className="font-semibold text-lg mb-3">Primary goal</legend>
-        <div className="grid grid-cols-[1.35fr_1fr] gap-3">
+        <div className="grid gap-3 sm:grid-cols-[1.35fr_1fr]">
           <NativeSelect
             aria-label="Primary goal"
             value={value.goal}
@@ -94,12 +95,12 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
             aria-invalid={invalid}
             aria-describedby={invalid ? targetError : undefined}
             value={target}
+            onFocus={() => setEditing(true)}
             onBlur={() => setEditing(false)}
             onChange={(e) => {
               const raw = e.target.value
-              const grouped = !editing && target.includes(",")
               setEditing(true)
-              update({ target: grouped || /^\d{1,3}(,\d{3})+$/.test(raw) ? raw.replaceAll(",", "") : raw })
+              update({ target: /^\d{1,3}(,\d{3})+$/.test(raw) ? raw.replaceAll(",", "") : raw })
             }}
           />
         </div>
@@ -111,14 +112,17 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
       </fieldset>
       <fieldset>
         <legend className="w-full font-semibold text-lg mb-5">
-          <span className="flex items-center justify-between">
+          <span className="flex flex-wrap items-center justify-between">
             Measures
             {value.extras && (
               <Popover>
                 <PopoverTrigger render={<Button size="xs" variant="ghost" className="text-primary font-medium" />}>
                   Sections and branding
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-[min(420px,90vw)]">
+                <PopoverContent
+                  align="end"
+                  className="w-[min(420px,90vw)] max-h-[min(80svh,var(--available-height))] overflow-y-auto"
+                >
                   <PopoverTitle>Report sections and branding</PopoverTitle>
                   <div className="grid gap-4 pt-4 sm:grid-cols-2 motion-safe:animate-reveal">
                     {reportExtras.map(([key, label]) => {
@@ -143,7 +147,7 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
             )}
           </span>
         </legend>
-        <div className="grid grid-cols-2 gap-6 [&_label]:gap-3 [&_label]:font-normal [&_label]:leading-5">
+        <div className="grid grid-cols-2 max-[420px]:grid-cols-1 gap-x-3 gap-y-6 [&_label]:gap-3 [&_label]:font-normal [&_label]:leading-5">
           {measures.map((m) => (
             <Label key={m}>
               <Checkbox
@@ -167,7 +171,12 @@ export function LayoutPicker({ value, onChange, image, month, title, color }: La
         </div>
       </fieldset>
 
-      <p className="rounded-lg p-3 bg-secondary text-secondary-foreground flex items-center gap-3 text-[13px]">
+      {value.layout === "Editorial" && !!value.target && !value.sections.includes(value.goal) && (
+        <output className="text-sm text-muted-foreground">
+          Select {measureLabel(value.goal).toLowerCase()} under Measures to show this target.
+        </output>
+      )}
+      <p className="rounded-lg px-3.5 py-[13px] bg-secondary text-secondary-foreground flex items-center gap-3 text-[13px]">
         <Info size={16} className="shrink-0" />
         Articles count toward delivery. Social metrics appear separately.
       </p>

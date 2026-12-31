@@ -3,7 +3,7 @@ import type { Organization } from "./model"
 import { clientCopySchema, type ClientCopy } from "./reportCopySchema.ts"
 import { comparison, previousMonthLabel } from "./reports.ts"
 import { enabled, measureLabel, reportSetting, sectionsFor } from "./reportSettings.ts"
-import { captureResults, reportDelivery } from "./reportSnapshot.ts"
+import { captureResults, reportDelivery, comparisonPeriod } from "./reportSnapshot.ts"
 
 export { clientCopySchema, type ClientCopy } from "./reportCopySchema.ts"
 
@@ -38,12 +38,34 @@ export const frozenReport = z.object({
 
 export type FrozenReport = z.infer<typeof frozenReport>
 
+export function targetLabel(data: Pick<Organization, "preferences">, id: string, measure: string) {
+  const goal = data.preferences[reportSetting(id, "goal")] || "Clicks"
+  const target = Number(data.preferences[reportSetting(id, "target")])
+
+  if (
+    measure === goal &&
+    data.preferences[reportSetting(id, "layout")] === "Editorial" &&
+    Number.isSafeInteger(target) &&
+    target > 0
+  ) {
+    return "Target of " + format(target)
+  }
+}
+
 export function freezeReport(data: Organization, report: Report): FrozenReport {
   const workspace = data.workspaces.find((c) => c.id === report.workspaceId)
 
   const summary =
     report.snapshot ??
-    (!report.sentAt ? captureResults(data, report.workspaceId, report.period, new Date().toISOString()) : undefined)
+    (!report.sentAt
+      ? captureResults(
+          data,
+          report.workspaceId,
+          report.period,
+          new Date().toISOString(),
+          comparisonPeriod(report.period, data.preferences[reportSetting(report.id, "comparisonMonths")])
+        )
+      : undefined)
 
   const delivery = reportDelivery(data, report)
   const include = (key: string) => enabled(data, report.id, key)
@@ -62,13 +84,16 @@ export function freezeReport(data: Organization, report: Report): FrozenReport {
   const metrics = summary
     ? names.map((name) => {
         const current = values(summary)[name]
+        const target = targetLabel(data, report.id, name)
+
+        const trend = before
+          ? comparison(current, before[name]) + " vs. " + (summary.priorPeriod ?? previousMonthLabel(report.period))
+          : undefined
 
         return {
           label: measureLabel(name),
           value: format(current),
-          detail: before
-            ? comparison(current, before[name]) + " vs. " + (summary.priorPeriod ?? previousMonthLabel(report.period))
-            : undefined
+          detail: [target, trend].filter(Boolean).join(". ") || undefined
         }
       })
     : []

@@ -8,38 +8,33 @@ import { publishedOn } from "./scheduling.ts"
 export function measurementPeriod(posts: Post[], rows: Organization["metrics"], period?: string, baseline?: string) {
   const records = new Map(posts.map((post) => [post.id, post]))
 
-  const measuredDate = (row: Organization["metrics"][number]) => {
-    const date = row.source === "boost" ? Object.keys(row.dailyReach ?? {})[0] + "T12:00" : records.get(row.post)?.date
+  const dated: { result: Organization["metrics"][number]; date: Date }[] = []
 
-    return date ? new Date(date) : undefined
-  }
+  for (const result of rows) {
+    const post = records.get(result.post)
 
-  const measured = rows
-    .filter((row) => {
-      const post = records.get(row.post)
-
-      return (
-        post &&
-        Number.isFinite(Number(measuredDate(row))) &&
-        post.workspaceId === row.workspaceId &&
-        publishedOn(post, row.channel)
-      )
-    })
-    .toSorted((a, b) => Number(measuredDate(a)) - Number(measuredDate(b)))
-
-  const grouped = new Map<string, Organization["metrics"]>()
-
-  for (const result of measured) {
-    const date = measuredDate(result)
-
-    if (!date) {
+    if (!post || post.workspaceId !== result.workspaceId || !publishedOn(post, result.channel)) {
       continue
     }
 
-    const key = monthLabel(date)
-    const group = grouped.get(key) ?? []
+    const date = new Date(result.source === "boost" ? Object.keys(result.dailyReach ?? {})[0] + "T12:00" : post.date)
+
+    if (Number.isFinite(date.getTime())) {
+      dated.push({ result, date })
+    }
+  }
+
+  dated.sort((a, b) => a.date.getTime() - b.date.getTime())
+  const grouped = new Map<string, Organization["metrics"]>()
+  const labels = new Map<number, string>()
+
+  for (const { result, date } of dated) {
+    const key = date.getFullYear() * 12 + date.getMonth()
+    const month = labels.get(key) ?? monthLabel(date)
+    labels.set(key, month)
+    const group = grouped.get(month) ?? []
     group.push(result)
-    grouped.set(key, group)
+    grouped.set(month, group)
   }
 
   const months = [...grouped.keys()].reverse()
@@ -60,7 +55,7 @@ export function measurementPeriod(posts: Post[], rows: Organization["metrics"], 
     months,
     history,
     selected,
-    metrics: selected ? (grouped.get(selected) ?? []) : measured,
+    metrics: selected ? (grouped.get(selected) ?? []) : dated.map(({ result }) => result),
     prior,
     previous: prior ? grouped.get(prior) : undefined
   }
