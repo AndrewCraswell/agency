@@ -393,7 +393,7 @@ export function VideoEditor() {
             seek={seek}
           />
         </section>
-        <aside className="px-[25px] pt-[30px] pb-[58px] flex flex-col gap-6">
+        <aside data-motion="panel" key={tool} className="px-[25px] pt-[30px] pb-[58px] flex flex-col gap-6">
           {rendered &&
             !exporting &&
             (rendered.size > videoLimit ? (

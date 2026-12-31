@@ -17,7 +17,8 @@ type PostToolbarProps = {
   onWrite: (value: string) => void
   onInsert: (value: string, preserve?: boolean) => void
   onEmphasis: (style: Emphasis) => void
-  onLink: () => void
+  linking: boolean
+  onLink: (trigger: HTMLButtonElement) => void
   selection: () => [number, number]
 }
 
@@ -28,6 +29,7 @@ export function PostToolbar({
   onWrite,
   onInsert,
   onEmphasis,
+  linking,
   onLink,
   selection
 }: PostToolbarProps) {
@@ -99,7 +101,13 @@ export function PostToolbar({
           <List />
         </Button>
       )}
-      <Button variant="ghost" size="icon-sm" aria-label="Insert link" onClick={onLink}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Insert link"
+        aria-expanded={linking}
+        onClick={(event) => onLink(event.currentTarget)}
+      >
         <Link2 />
       </Button>
       {article ? (

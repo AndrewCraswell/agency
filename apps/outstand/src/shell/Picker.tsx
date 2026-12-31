@@ -3,15 +3,24 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@buildkitgg/sh
 import { NotebookText, Type, MessageSquare, ArrowRight, PanelsTopLeft, StickyNote } from "lucide-react"
 import { useRef } from "react"
 import { useOrganization } from "../context"
+import type { SurfaceVisibility } from "../ui/useSurface"
 import { LocalDrafts } from "./LocalDrafts"
 import { SearchPalette } from "./SearchPalette"
 
-export function Picker({ panel, close }: { panel: string; close: () => void }) {
+export function Picker({
+  panel,
+  close,
+  visibility
+}: {
+  panel: string
+  close: () => void
+  visibility: SurfaceVisibility
+}) {
   const { workspace, create, go, settings } = useOrganization()
   const heading = useRef<HTMLHeadingElement>(null)
 
   if (panel === "search") {
-    return <SearchPalette close={close} />
+    return <SearchPalette close={close} visibility={visibility} />
   }
 
   const format = [
@@ -46,7 +55,7 @@ export function Picker({ panel, close }: { panel: string; close: () => void }) {
 
   return (
     <Dialog
-      open
+      {...visibility}
       onOpenChange={(v) => {
         if (!v) {
           close()

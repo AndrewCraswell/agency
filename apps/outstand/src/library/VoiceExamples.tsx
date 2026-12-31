@@ -6,10 +6,16 @@ import { useState } from "react"
 import { voiceExamples } from "../application/writing"
 import { useOrganization } from "../context"
 import type { Workspace } from "../domain/model"
+import type { SurfaceVisibility } from "../ui/useSurface"
 
-type VoiceExamplesProps = { brand: Workspace; update: (brand: Workspace) => void; onClose: () => void }
+type VoiceExamplesProps = {
+  visibility: SurfaceVisibility
+  brand: Workspace
+  update: (brand: Workspace) => void
+  onClose: () => void
+}
 
-export function VoiceExamples({ brand, update, onClose }: VoiceExamplesProps) {
+export function VoiceExamples({ visibility, brand, update, onClose }: VoiceExamplesProps) {
   const { posts } = useOrganization()
   const [text, write] = useState("")
   const saved = brand.voiceExamples ?? []
@@ -24,7 +30,7 @@ export function VoiceExamples({ brand, update, onClose }: VoiceExamplesProps) {
 
   return (
     <Sheet
-      open
+      {...visibility}
       onOpenChange={(open) => {
         if (!open) {
           onClose()

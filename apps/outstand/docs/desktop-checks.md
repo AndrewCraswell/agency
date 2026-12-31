@@ -19,6 +19,12 @@ Follow the [local setup](implementation.md#open-a-workspace) to create a develop
 in the same directory. They require Chromium for the installed Playwright version. Set `OUTSTAND_BROWSER` to use
 a specific Chromium executable. The browser checks require the local simulator on 127.0.0.1 at port 4137.
 
+## Check motion
+
+Run `node --test tests/motion.test.mjs` against the local sandbox. The tests observe browser animation and transition events with motion enabled, then check keyboard focus and dismissal with reduced motion. Screenshot tests disable animations so they compare the final layout.
+
+Open **Suggest drafts** from Today and close it with Escape. The sheet should travel from the edge and return there. Check **Edit targets** for a shorter centered transition. Open **Filters** in Planner and check that the content below moves with the expanding controls. In the composer, open **Insert link**, press Escape and reopen it with **Add link**. Focus should return to the button used each time.
+
 ## Check keyboard access and scale
 
 The visual suite also checks the computed accessibility tree for unnamed controls and dialogs, checks for horizontal overflow and presses Tab in the active surface. A completed connection with no controls should focus its confirmation heading. Use a screen reader to check the announced name, role and state when opening and closing dialogs, changing filters and recovering from an invalid entry.

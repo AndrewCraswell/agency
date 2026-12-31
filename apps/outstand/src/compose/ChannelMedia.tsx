@@ -77,7 +77,7 @@ export function ChannelMedia({
   }
 
   return (
-    <section className="space-y-3" aria-label={channel + " media"}>
+    <section data-motion="reveal" className="space-y-3" aria-label={channel + " media"}>
       <div className="flex flex-wrap gap-2 items-center">
         {custom ? (
           <Button variant="outline" onClick={() => setPhotos()}>
@@ -101,7 +101,7 @@ export function ChannelMedia({
       {custom && (
         <>
           <MediaSearch query={query} change={search} count={results.length} />
-          <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-1">
+          <div data-motion="reveal" className="flex flex-wrap gap-2 max-h-48 overflow-y-auto p-1">
             {results.map((image) => {
               const index = custom.findIndex((item) => item.asset === image.id)
 

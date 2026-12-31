@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@buildkitgg/shadcn/dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@buildkitgg/shadcn/sheet"
 import { MailCheck, CalendarClock } from "lucide-react"
-import { lazy, useRef, type ComponentType } from "react"
+import { lazy, Suspense, useRef, type ComponentType } from "react"
 import { ArticleAction } from "../compose/ArticleAction"
 import { ChannelMark } from "../compose/ChannelMark"
 import { ChooseChannels } from "../compose/ChooseChannels"
@@ -41,8 +41,10 @@ import { Capacity } from "../setup/Capacity"
 import { EditSource } from "../setup/EditSource"
 import { Today } from "../today/Today"
 import { Face } from "../ui/Face"
+import { useSurface, type SurfaceVisibility } from "../ui/useSurface"
 import { NewWorkspace } from "../workspaces/NewWorkspace"
 import { OrganizationPage } from "./OrganizationPage"
+import { LoadingContent } from "./WorkspaceState"
 
 const ScheduleTime = lazy(async () => ({ default: (await import("../delivery/ScheduleTime")).ScheduleTime }))
 
@@ -213,11 +215,8 @@ type PageOverlayProps = { previous: string }
 
 export function PageOverlay({ previous }: PageOverlayProps) {
   const state = useOrganization()
-  const heading = useRef<HTMLHeadingElement>(null)
-  const { id, go, workspace } = state
+  const { id, workspace } = state
   const overlay = workspace ? overlays.get(id) : undefined
-  const config = overlay && "Panel" in overlay ? overlay : undefined
-  const DialogPanel = overlay && "DialogPanel" in overlay ? overlay.DialogPanel : undefined
 
   const backdropPage =
     previous && !overlays.has(previous) && !["01.04", "04.02", "01.06"].includes(previous) ? previous : overlay?.parent
@@ -229,6 +228,40 @@ export function PageOverlay({ previous }: PageOverlayProps) {
   const backdrop =
     parent === id ? state : { ...state, id: parent, title: catalog.find((c) => c.id === parent)?.title ?? state.title }
 
+  return (
+    <>
+      <State.Provider value={backdrop}>
+        <div className={overlay ? "min-w-0 overflow-x-clip" : undefined}>
+          <OrganizationPage />
+        </div>
+      </State.Provider>
+      {workspace && <ActiveOverlay key={workspace.id} parent={parent} />}
+    </>
+  )
+}
+
+function ActiveOverlay({ parent }: { parent: string }) {
+  const state = useOrganization()
+  const { item, visibility } = useSurface(isOverlay(state.id) ? state : undefined)
+
+  if (!item) {
+    return null
+  }
+
+  return (
+    <State.Provider value={item}>
+      <RouteSurface key={item.id} parent={parent} visibility={visibility} />
+    </State.Provider>
+  )
+}
+
+function RouteSurface({ parent, visibility }: { parent: string; visibility: SurfaceVisibility }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const state = useOrganization()
+  const { id, workspace, go } = state
+  const overlay = overlays.get(id)
+  const config = overlay && "Panel" in overlay ? overlay : undefined
+  const DialogPanel = overlay && "DialogPanel" in overlay ? overlay.DialogPanel : undefined
   const Panel = config?.Panel
   const embeddedTitle = id === "07.03" || id === "07.14"
   const blogProvider = providers.find((provider) => provider.route === id)
@@ -358,19 +391,16 @@ export function PageOverlay({ previous }: PageOverlayProps) {
 
   const body = Panel && (
     <div className="flex min-w-0 min-h-full flex-col gap-5">
-      <Panel key={id} parent={parent} />
+      <Suspense fallback={<LoadingContent />}>
+        <Panel key={id} parent={parent} />
+      </Suspense>
     </div>
   )
 
   return (
     <>
-      <State.Provider value={backdrop}>
-        <div className={overlay ? "min-w-0 overflow-x-clip" : undefined}>
-          <OrganizationPage />
-        </div>
-      </State.Provider>
       {config?.sheet && (
-        <Sheet open onOpenChange={close}>
+        <Sheet {...visibility} onOpenChange={close}>
           <SheetContent
             initialFocus={heading}
             style={{ maxWidth: config.width, width: "100%" }}
@@ -410,12 +440,12 @@ export function PageOverlay({ previous }: PageOverlayProps) {
         </Sheet>
       )}
       {DialogPanel && (
-        <Dialog open onOpenChange={close}>
+        <Dialog {...visibility} onOpenChange={close}>
           <DialogPanel key={workspace.id + id} />
         </Dialog>
       )}
       {config && !config.sheet && (
-        <Dialog open onOpenChange={close}>
+        <Dialog {...visibility} onOpenChange={close}>
           <DialogContent
             initialFocus={largeTitle ? heading : undefined}
             style={{

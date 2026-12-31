@@ -23,6 +23,7 @@ import { usePageNavigation } from "./shell/usePageNavigation"
 import { workspaceShortcut } from "./shell/workspaceShortcut"
 import { LoadingWorkspace, WorkspaceUnavailable } from "./shell/WorkspaceState"
 import { EmptyState } from "./ui/EmptyState"
+import { useSurface } from "./ui/useSurface"
 
 export function OrganizationApp({ id: requested }: { id: string }) {
   const store = useOrganizationSession()
@@ -277,7 +278,7 @@ function OpenOrganization({
 
   const page = accessPage()
 
-  const picker = panel || { "04.02": "format", "01.06": "search" }[id]
+  const { item: picker, visibility } = useSurface(panel || { "04.02": "format", "01.06": "search" }[id])
 
   return (
     <State.Provider
@@ -326,7 +327,7 @@ function OpenOrganization({
       <Suspense fallback={<LoadingWorkspace />}>
         <div data-page={requested}>{page ?? <PageOverlay key={reportId} previous={previous} />}</div>
       </Suspense>
-      {!page && picker && <Picker key={picker} panel={picker} close={close} />}
+      {!page && picker && <Picker key={picker} panel={picker} close={close} visibility={visibility} />}
       <Toaster />
       <ModalRenderer manager={modals} />
       {(!recovery || store.expired) && store.status !== "Saving…" && store.status !== "Saved" && <SaveRecovery />}

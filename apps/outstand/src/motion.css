@@ -1,0 +1,178 @@
+/* Base UI owns presence, positioning and focus. Keep animation on the popup,
+   never the positioner (which has its own transform for collision detection). */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --motion-quick: 120ms;
+    --motion-enter: 190ms;
+    --motion-panel: 260ms;
+    --ease-arrive: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-leave: cubic-bezier(0.4, 0, 0.8, 0.4);
+  }
+
+  /* On small screens the generated sidebar uses a sheet with its own slot. */
+  :is([data-slot="sheet-content"], [data-slot="sidebar"][data-mobile="true"]) {
+    --edge: 100% 0;
+    transition: translate var(--motion-panel) var(--ease-arrive);
+
+    &[data-side="left"] {
+      --edge: -100% 0;
+    }
+    &[data-side="bottom"] {
+      --edge: 0 100%;
+    }
+    &[data-side="top"] {
+      --edge: 0 -100%;
+    }
+
+    /* A deep link can mount a sheet already open, without data-starting-style. */
+    @starting-style {
+      &[data-open] {
+        translate: var(--edge);
+      }
+    }
+    &:is([data-starting-style], [data-ending-style]) {
+      translate: var(--edge);
+      opacity: 1;
+    }
+    &[data-ending-style] {
+      transition-duration: 180ms;
+      transition-timing-function: var(--ease-leave);
+    }
+  }
+  [data-slot="sheet-overlay"] {
+    transition: opacity var(--motion-enter) ease-out;
+    @starting-style {
+      &[data-open] {
+        opacity: 0;
+      }
+    }
+    &[data-ending-style] {
+      transition-duration: 180ms;
+    }
+  }
+
+  @keyframes dialog-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.975);
+    }
+  }
+  @keyframes dialog-leave {
+    to {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+  }
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-open] {
+    animation: dialog-arrive var(--motion-enter) var(--ease-arrive);
+  }
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-closed] {
+    animation: dialog-leave 140ms var(--ease-leave) forwards;
+  }
+  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"])[data-open] {
+    animation-duration: var(--motion-enter);
+  }
+  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"])[data-closed] {
+    animation-duration: 140ms;
+    animation-fill-mode: forwards;
+  }
+
+  /* Anchored layers are measured while opening. Animate the generated
+     transform and opacity without interpolating positioner measurements. */
+  :is(
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="combobox-content"],
+    [data-slot="tooltip-content"]
+  ) {
+    transition-property: none;
+    &[data-open] {
+      animation-duration: 150ms;
+      animation-timing-function: var(--ease-arrive);
+    }
+    &[data-closed] {
+      animation-duration: 100ms;
+      animation-timing-function: ease-in;
+      animation-fill-mode: forwards;
+    }
+  }
+
+  [data-slot="collapsible-content"] {
+    height: var(--collapsible-panel-height);
+    transition:
+      height var(--motion-enter) var(--ease-arrive),
+      opacity var(--motion-enter) ease-out;
+  }
+  [data-slot="collapsible-content"]:is([data-starting-style], [data-ending-style]) {
+    height: 0;
+    opacity: 0;
+  }
+  [data-slot="collapsible-content"][data-ending-style] {
+    transition-duration: 140ms;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      overflow-clip-margin: 5px;
+      transition:
+        block-size var(--motion-enter) var(--ease-arrive),
+        opacity var(--motion-quick) ease-out,
+        content-visibility var(--motion-enter) allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+
+  @keyframes panel-arrive {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+
+  [data-slot="content-placeholder"] {
+    animation: reveal var(--motion-quick) ease-out 120ms backwards;
+  }
+
+  [data-motion="panel"] {
+    animation: panel-arrive var(--motion-enter) var(--ease-arrive);
+  }
+  [data-motion="reveal"],
+  [data-slot="tabs-content"][data-active],
+  [role="alert"],
+  [data-slot="sidebar-menu-button"] > :is(span.flex-1, small),
+  [data-slot="sidebar-group"]:has([data-slot="sidebar-group-label"]) {
+    animation: reveal var(--motion-enter) var(--ease-arrive);
+  }
+
+  [data-slot="sidebar-container"],
+  [data-slot="sidebar-gap"] {
+    transition-timing-function: var(--ease-arrive);
+  }
+  [data-slot="sidebar-header"] {
+    transition:
+      gap 200ms var(--ease-arrive),
+      padding 200ms var(--ease-arrive);
+  }
+  [data-slot="sidebar-menu"] {
+    transition: gap 200ms var(--ease-arrive);
+  }
+  :is([data-slot="checkbox"], [data-slot="radio-group-item"]) {
+    transition:
+      background-color var(--motion-quick),
+      border-color var(--motion-quick),
+      box-shadow var(--motion-quick);
+  }
+  :is([data-slot="dropdown-menu-item"], [data-slot="command-item"], [data-slot="combobox-item"]) {
+    transition:
+      background-color 90ms ease-out,
+      color 90ms ease-out;
+  }
+}

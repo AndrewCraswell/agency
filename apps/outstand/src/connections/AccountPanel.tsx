@@ -163,11 +163,12 @@ function AccountChooser() {
           aria-label={self ? "Choose one platform" : "Platforms for the client"}
           className="grid min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"
         >
-          {visible.map((name) => {
+          {visible.map((name, index) => {
             const disabled = busy || (!self && !canRequest(name))
 
             return (
               <Label
+                data-motion={expanded && index >= 12 ? "reveal" : undefined}
                 key={name}
                 title={!self && !canRequest(name) ? "Choose I’ll sign in now to connect this platform." : undefined}
                 className="group min-h-13 gap-2 sm:gap-2.5 px-2 sm:px-[11px] py-1 cursor-pointer border rounded-[10px] has-disabled:cursor-default has-disabled:opacity-50 hover:bg-muted has-checked:border-primary has-checked:ring-1 has-checked:ring-inset has-checked:ring-primary has-checked:bg-secondary text-[13px] leading-4 motion-safe:transition-colors"

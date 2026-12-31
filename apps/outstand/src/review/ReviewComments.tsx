@@ -96,6 +96,7 @@ export function ReviewComments({ post, clientView, channel }: ReviewCommentsProp
 
   return (
     <aside
+      data-motion="panel"
       className={
         "min-w-0 border-l pl-4 flex flex-col " +
         (clientView

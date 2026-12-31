@@ -28,7 +28,9 @@ export function ConnectionPage({ workspaceName, children, preview }: ConnectionP
         </span>
       </header>
       <div className="grow px-5 pt-6 pb-8 sm:pt-28 lg:pt-22 [@media(min-width:640px)_and_(max-height:760px)]:pt-10">
-        <div className="mx-auto grid max-w-150 gap-5 sm:gap-7 wrap-anywhere">{children}</div>
+        <div data-motion="reveal" className="mx-auto grid max-w-150 gap-5 sm:gap-7 wrap-anywhere">
+          {children}
+        </div>
       </div>
       <footer className="flex min-h-14 items-center justify-center gap-1.5 px-5 text-xs text-muted-foreground">
         <ShieldCheck size={14} aria-hidden="true" />

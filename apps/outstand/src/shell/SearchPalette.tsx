@@ -26,6 +26,7 @@ import { createPost } from "../domain/posts"
 import { catalog, canonical } from "../layout"
 import { canOpen } from "../organization/access"
 import { useDirectory } from "../organization/useDirectory"
+import type { SurfaceVisibility } from "../ui/useSurface"
 import { matchingEntries, recentEntries, matchesWords, searchEntries, type SearchEntry } from "./search"
 import { SearchResult, type Result } from "./SearchResult"
 
@@ -39,11 +40,11 @@ const icons = {
   person: UserRound
 }
 
-type SearchPaletteProps = { close: () => void }
+type SearchPaletteProps = { close: () => void; visibility: SurfaceVisibility }
 
 const pageSize = 24
 
-export function SearchPalette({ close }: SearchPaletteProps) {
+export function SearchPalette({ close, visibility }: SearchPaletteProps) {
   const { data, id, account, workspace } = useOrganization()
   const directory = useDirectory(canOpen("13.07", account.session) && canOpen(canonical("13.07"), account.session))
   const active = data.selected || (id === "01.03" || id === "08.05" ? workspace?.id : "")
@@ -52,6 +53,7 @@ export function SearchPalette({ close }: SearchPaletteProps) {
   return (
     <SearchDialog
       close={close}
+      visibility={visibility}
       records={records}
       directoryError={directory.error}
       heading={active ? workspace?.name : "All workspaces"}
@@ -65,7 +67,7 @@ type SearchDialogProps = SearchPaletteProps & {
   heading?: string
 }
 
-function SearchDialog({ close, records, heading, directoryError }: SearchDialogProps) {
+function SearchDialog({ close, visibility, records, heading, directoryError }: SearchDialogProps) {
   const {
     id,
     data,
@@ -82,7 +84,9 @@ function SearchDialog({ close, records, heading, directoryError }: SearchDialogP
     now
   } = useOrganization()
 
-  const [search, updateSearch] = useState(id === "01.06" ? (data.preferences.savedSearch ?? "") : "")
+  const initialSearch = id === "01.06" ? (data.preferences.savedSearch ?? "") : ""
+  const [search, updateSearch] = useState(initialSearch)
+  const [wasOpen, setWasOpen] = useState(visibility.open)
   const [offset, setOffset] = useState(0)
   const [selection, selectResult] = useState("")
   const input = useRef<HTMLInputElement>(null)
@@ -90,6 +94,17 @@ function SearchDialog({ close, records, heading, directoryError }: SearchDialogP
   function setSearch(query: string) {
     updateSearch(query)
     setOffset(0)
+  }
+
+  // A second shortcut can reopen the palette before the previous exit finishes.
+  // Keep the outgoing results visible, then start the new search from scratch.
+  if (wasOpen !== visibility.open) {
+    setWasOpen(visibility.open)
+
+    if (visibility.open) {
+      setSearch(initialSearch)
+      selectResult("")
+    }
   }
 
   const term = search.trim()
@@ -207,7 +222,7 @@ function SearchDialog({ close, records, heading, directoryError }: SearchDialogP
   return (
     <CommandDialog
       className="sm:max-w-[676px] max-h-[min(512px,80svh)] top-[max(10svh,calc(50svh-256px))] translate-y-0"
-      open
+      {...visibility}
       showCloseButton
       title="Search Outstand"
       description="Search posts, workspaces, media, conversations, accounts, people and pages."
@@ -218,6 +233,7 @@ function SearchDialog({ close, records, heading, directoryError }: SearchDialogP
       }}
     >
       <Command
+        inert={!visibility.open}
         label="Search pages and work"
         className="h-auto p-0"
         shouldFilter={false}

@@ -14,6 +14,7 @@ import { canReschedule, overlappingChannel } from "../domain/scheduling"
 import { canOpen } from "../organization/access"
 import { Artwork } from "../ui/Artwork"
 import { Choice } from "../ui/Choice"
+import { Disclosure } from "../ui/Disclosure"
 import { Face } from "../ui/Face"
 import { Field } from "../ui/Field"
 import { Status } from "../ui/Status"
@@ -84,7 +85,9 @@ export function DayPlan({ mode }: { mode: string }) {
                     <CalendarDays className="absolute left-3" />
                     Change time
                   </Button>
-                  {moving === p.id && <Reschedule inline posts={[p]} onClose={() => setMoving(undefined)} />}
+                  <Disclosure open={moving === p.id}>
+                    <Reschedule inline posts={[p]} onClose={() => setMoving(undefined)} />
+                  </Disclosure>
                 </div>
               )}
             </section>

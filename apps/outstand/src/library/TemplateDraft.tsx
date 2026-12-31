@@ -7,6 +7,7 @@ import { useState } from "react"
 import { templateDraft, templateFields } from "../application/library"
 import { useOrganization } from "../context"
 import type { PostTemplate } from "../domain/model"
+import type { SurfaceVisibility } from "../ui/useSurface"
 import { contrast } from "./contrast"
 import { useMediaUpload } from "./useMediaUpload"
 
@@ -64,10 +65,12 @@ async function artwork(brand: NonNullable<PostTemplate["branding"]>, source: str
 }
 
 export function TemplateDraft({
+  visibility,
   template,
   workspaceId,
   close
 }: {
+  visibility: SurfaceVisibility
   template: PostTemplate
   workspaceId: string
   close: () => void
@@ -123,7 +126,7 @@ export function TemplateDraft({
 
   return (
     <Dialog
-      open
+      {...visibility}
       onOpenChange={(open) => {
         if (!open && !drawing && !busy) {
           close()

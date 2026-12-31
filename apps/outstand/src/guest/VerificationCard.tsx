@@ -3,6 +3,7 @@ import { Card, CardContent } from "@buildkitgg/shadcn/card"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@buildkitgg/shadcn/input-otp"
 import { useEffect, useRef, useState } from "react"
 import { reviewMoment } from "../review/reviewState"
+import { Disclosure } from "../ui/Disclosure"
 
 type Props = {
   organizationName: string
@@ -159,14 +160,14 @@ export function VerificationCard({
                 >
                   {exit ? "Exit preview" : "Need another code?"}
                 </Button>
-                {help && (
-                  <div className="grid gap-2 rounded-lg p-4 bg-muted text-sm motion-safe:animate-reveal">
+                <Disclosure open={help}>
+                  <div className="grid gap-2 rounded-lg p-4 bg-muted text-sm">
                     <p>Ask {organizationName} for a new code. Each code works once and expires after 10 minutes.</p>
                     <Button variant="outline" type="button" onClick={refresh}>
                       Check for a new code
                     </Button>
                   </div>
-                )}
+                </Disclosure>
               </>
             )}
             <small className="text-center font-medium mt-6 sm:mt-14">

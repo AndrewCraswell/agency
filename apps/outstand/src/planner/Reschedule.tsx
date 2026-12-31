@@ -16,11 +16,17 @@ import { zoneName } from "../domain/dates"
 import type { Post } from "../domain/model"
 import { defaultTime, reschedule, timeIssue } from "../domain/scheduling"
 import { Artwork } from "../ui/Artwork"
+import type { SurfaceVisibility } from "../ui/useSurface"
 import { When } from "../ui/When"
 
-type RescheduleProps = { inline?: boolean; posts: Post[]; initial?: string; onClose: () => void; onSaved?: () => void }
+type RescheduleProps = ({ inline: true; visibility?: never } | { inline?: false; visibility: SurfaceVisibility }) & {
+  posts: Post[]
+  initial?: string
+  onClose: () => void
+  onSaved?: () => void
+}
 
-export function Reschedule({ posts, initial, onClose, onSaved, inline = false }: RescheduleProps) {
+export function Reschedule({ visibility, posts, initial, onClose, onSaved, inline = false }: RescheduleProps) {
   const { change, flush, account, data, now, nameOf } = useOrganization()
   const [times, setTimes] = useState(() => posts.map((p, i) => initial ?? defaultTime(p, now, i)))
   const [pending, setPending] = useState(false)
@@ -112,7 +118,7 @@ export function Reschedule({ posts, initial, onClose, onSaved, inline = false }:
 
   return (
     <Dialog
-      open
+      {...visibility}
       onOpenChange={(open) => {
         if (!open && !pending) {
           onClose()

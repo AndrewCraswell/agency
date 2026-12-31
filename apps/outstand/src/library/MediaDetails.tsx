@@ -17,9 +17,18 @@ import { describeMedia, mediaTags, tagLimit } from "../application/library"
 import { useOrganization } from "../context"
 import { canSchedule } from "../domain/identity"
 import { isVideoSource } from "../domain/media"
+import type { SurfaceVisibility } from "../ui/useSurface"
 import { CloudFiles } from "./CloudFiles"
 
-export function MediaDetails({ asset, onClose }: { asset: Asset; onClose: () => void }) {
+export function MediaDetails({
+  asset,
+  onClose,
+  visibility
+}: {
+  visibility: SurfaceVisibility
+  asset: Asset
+  onClose: () => void
+}) {
   const { nameOf, data, account, change, flush } = useOrganization()
   const canEdit = canSchedule(account.session)
   const workspace = data.workspaces.find((item) => item.id === asset.workspaceId)
@@ -61,7 +70,7 @@ export function MediaDetails({ asset, onClose }: { asset: Asset; onClose: () => 
 
   return (
     <Dialog
-      open
+      {...visibility}
       onOpenChange={(v) => {
         if (!v && !saving) {
           onClose()
@@ -77,6 +86,7 @@ export function MediaDetails({ asset, onClose }: { asset: Asset; onClose: () => 
           <CloudFiles workspace={workspace} source={source} provider={source.provider} onBack={() => browse(false)} />
         ) : (
           <form
+            data-motion="reveal"
             className="grid gap-6"
             onSubmit={(e) => {
               e.preventDefault()

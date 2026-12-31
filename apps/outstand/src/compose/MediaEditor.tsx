@@ -156,7 +156,12 @@ function PhotoEditor() {
             )}
           </div>
         </section>
-        <aside inert={busy} className="px-[25px] pt-[30px] pb-[58px] flex flex-col gap-6">
+        <aside
+          data-motion="panel"
+          key={tool}
+          inert={busy}
+          className="px-[25px] pt-[30px] pb-[58px] flex flex-col gap-6"
+        >
           <h2 className="sr-only">Adjustments</h2>
           <MediaOptions media="Photo" tool={tool} settings={settings} onChange={revise} />
           <div className="mt-auto grid gap-5">

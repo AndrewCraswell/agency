@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @import "@buildkitgg/shadcn/tailwind.css";
+@import "./motion.css";
 
 @source "./**/*.tsx";
 @font-face {

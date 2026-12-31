@@ -9,6 +9,7 @@ import { useOrganization } from "../context"
 import type { Post } from "../domain/model"
 import { canReschedule } from "../domain/scheduling"
 import { download } from "../print"
+import { useSurface } from "../ui/useSurface"
 import { BulkLabels } from "./BulkLabels"
 import { Reschedule } from "./Reschedule"
 
@@ -16,7 +17,8 @@ type BulkActionsProps = { posts: Post[]; onClear: () => void }
 
 export function BulkActions({ posts, onClear }: BulkActionsProps) {
   const { change, flush, account, modals, nameOf, data } = useOrganization()
-  const [moving, setMoving] = useState(false)
+  const [pendingMove, setMoving] = useState(false)
+  const { item: moving, visibility } = useSurface(pendingMove || undefined)
   const [pending, setPending] = useState(false)
   const editable = posts.every((p) => canEditPost(account.session, p.status))
   const contributor = account.session?.access === "Contributor"
@@ -105,7 +107,9 @@ export function BulkActions({ posts, onClear }: BulkActionsProps) {
           Delete
         </Button>
       </section>
-      {moving && <Reschedule posts={posts} onClose={() => setMoving(false)} onSaved={onClear} />}
+      {moving && (
+        <Reschedule visibility={visibility} posts={posts} onClose={() => setMoving(false)} onSaved={onClear} />
+      )}
     </>
   )
 }

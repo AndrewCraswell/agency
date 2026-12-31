@@ -14,6 +14,7 @@ import { useOrganization } from "../context"
 import { canSchedule } from "../domain/identity"
 import { isVideoSource, videoThumbnail } from "../domain/media"
 import { createPost } from "../domain/posts"
+import { useSurface } from "../ui/useSurface"
 import { MediaDetails } from "./MediaDetails"
 
 export function formatOf(m: Asset) {
@@ -30,7 +31,8 @@ export function formatOf(m: Asset) {
 export function MediaItem({ image, grid, mixed }: { image: Asset; grid: boolean; mixed: boolean }) {
   const { change, account, nameOf, edit } = useOrganization()
   const canEdit = canSchedule(account.session)
-  const [details, show] = useState(false)
+  const [selected, show] = useState(false)
+  const { item: details, visibility } = useSurface(selected || undefined)
   const video = isVideoSource(image.src)
 
   const preview = grid ? "w-full aspect-[18/17] object-cover rounded-[10px]" : "size-14 rounded-lg object-cover"
@@ -186,7 +188,7 @@ export function MediaItem({ image, grid, mixed }: { image: Asset; grid: boolean;
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {details && <MediaDetails asset={image} onClose={() => show(false)} />}
+      {details && <MediaDetails visibility={visibility} asset={image} onClose={() => show(false)} />}
     </article>
   )
 }

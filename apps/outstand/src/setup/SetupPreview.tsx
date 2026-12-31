@@ -144,6 +144,8 @@ export function SetupPreview({
 
   return (
     <aside
+      key={step}
+      data-motion="panel"
       className={
         "grid grid-cols-1 content-start gap-4 xl:gap-6 rounded-[20px] overflow-hidden xl:min-h-[min(784px,calc(100svh-154px))] min-w-0 max-xl:p-5 max-sm:p-4 wrap-anywhere " +
         (identity ? "bg-[#fbf3e6] text-[#38241a] p-8 pt-0 max-xl:pt-0" : defaultStyle)

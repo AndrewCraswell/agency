@@ -213,7 +213,11 @@ export function InboxView() {
             />
           </div>
         </div>
-        <div className="grid content-start gap-[5px] overflow-y-auto px-2 pb-2 [&::-webkit-scrollbar]:w-1" key={state}>
+        <div
+          className="grid content-start gap-[5px] overflow-y-auto px-2 pb-2 [&::-webkit-scrollbar]:w-1"
+          key={state}
+          data-motion="reveal"
+        >
           <ResultPages
             items={chats}
             key={JSON.stringify([filter, query])}

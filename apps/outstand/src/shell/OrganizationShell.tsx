@@ -16,7 +16,7 @@ import {
   SidebarSeparator
 } from "@buildkitgg/shadcn/sidebar"
 import { Clock3, TriangleAlert, Plus, Asterisk, Search, ChevronRight, ChevronsUpDown, CircleHelp } from "lucide-react"
-import { useEffect, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { useOrganization } from "../context"
 import { Notifications } from "../inbox/Notifications"
 import { canOpen } from "../organization/access"
@@ -25,15 +25,18 @@ import { Face, ProfileAvatar } from "../ui/Face"
 import { AccountMenu } from "./AccountMenu"
 import { Content } from "./Content"
 import { sidebarSize, nav, navigationFor } from "./navigation"
+import { LoadingContent } from "./WorkspaceState"
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher"
+
+const compactLayout = "(max-width: 1280px)"
 
 export function OrganizationShell() {
   const { id, account, data, go, open, workspace, select, queries, status, title, weekOffset, changeWeek } =
     useOrganization()
 
-  const [narrow, setNarrow] = useState(false)
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(compactLayout).matches)
   useEffect(() => {
-    const compact = window.matchMedia("(max-width: 1280px)")
+    const compact = window.matchMedia(compactLayout)
     const resize = () => setNarrow(compact.matches)
     resize()
     compact.addEventListener("change", resize)
@@ -293,23 +296,25 @@ export function OrganizationShell() {
             <Kbd className="ml-auto max-[1281px]:hidden">⌘ K</Kbd>
           </Button>
         </header>
-        <section
-          className={
-            (wideContent
-              ? "max-[1024px]:overflow-x-auto max-[1024px]:[&>*]:min-w-[932px] "
-              : "max-md:overflow-x-auto ") +
-            "min-w-0 flex-1 p-3 md:max-[1281px]:pt-[9px] min-[1281px]:px-9 motion-safe:animate-reveal " +
-            (id === "09.07" || id === "09.09"
-              ? "min-[1281px]:py-7 space-y-6"
-              : "min-[1281px]:py-4 space-y-2 min-[1281px]:space-y-4")
-          }
-          tabIndex={-1}
-          id="workspace-content"
-          aria-label={title}
-          key={id + data.selected}
-        >
-          <Content />
-        </section>
+        <Suspense fallback={<LoadingContent />}>
+          <section
+            className={
+              (wideContent
+                ? "max-[1024px]:overflow-x-auto max-[1024px]:[&>*]:min-w-[932px] "
+                : "max-md:overflow-x-auto ") +
+              "min-w-0 flex-1 p-3 md:max-[1281px]:pt-[9px] min-[1281px]:px-9 motion-safe:animate-reveal " +
+              (id === "09.07" || id === "09.09"
+                ? "min-[1281px]:py-7 space-y-6"
+                : "min-[1281px]:py-4 space-y-2 min-[1281px]:space-y-4")
+            }
+            tabIndex={-1}
+            id="workspace-content"
+            aria-label={title}
+            key={id + data.selected}
+          >
+            <Content />
+          </section>
+        </Suspense>
       </SidebarInset>
     </SidebarProvider>
   )

@@ -16,11 +16,13 @@ import type { Post } from "../domain/model"
 import { canReschedule } from "../domain/scheduling"
 import { ResultPages } from "../ui/ResultPages"
 import { Status } from "../ui/Status"
+import { useSurface } from "../ui/useSurface"
 import { Reschedule } from "./Reschedule"
 
 export function Feed({ posts, dense, platform }: { posts: Post[]; dense: boolean; platform: string }) {
   const { edit, account, data, nameOf } = useOrganization()
-  const [moving, setMoving] = useState<Post>()
+  const [pendingMove, setMoving] = useState<Post>()
+  const { item: moving, visibility } = useSurface(pendingMove)
   const all = platform === "All channels"
 
   return (
@@ -29,7 +31,7 @@ export function Feed({ posts, dense, platform }: { posts: Post[]; dense: boolean
         dense ? "grid grid-cols-3 min-[1320px]:grid-cols-4 gap-4" : "grid grid-cols-3 gap-[19px] min-[1320px]:pr-0.5"
       }
     >
-      {moving && <Reschedule posts={[moving]} onClose={() => setMoving(undefined)} />}
+      {moving && <Reschedule visibility={visibility} posts={[moving]} onClose={() => setMoving(undefined)} />}
       <ResultPages items={posts} label="Feed pages">
         {(page) =>
           page.map((p) => {
