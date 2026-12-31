@@ -20,6 +20,7 @@ import {
   supportsComment
 } from "../domain/posts"
 import { Artwork } from "../ui/Artwork"
+import { Disclosure } from "../ui/Disclosure"
 import { Field } from "../ui/Field"
 import { Status } from "../ui/Status"
 import { ArticleBody, ArticleSection } from "./ArticleBody"
@@ -56,6 +57,18 @@ export function Compose() {
 
   const editor = useRef<HTMLTextAreaElement>(null)
   const [linking, toggleLink] = useState(false)
+  const linkInput = useRef<HTMLInputElement>(null)
+  const linkTrigger = useRef<HTMLButtonElement | null>(null)
+
+  function toggleLinkField(trigger: HTMLButtonElement) {
+    linkTrigger.current = trigger
+    toggleLink(!linking)
+
+    if (!linking) {
+      requestAnimationFrame(() => linkInput.current?.focus())
+    }
+  }
+
   const [link, setLink] = useState("")
   const [outline, showOutline] = useState(false)
   const [editing, toggleEditing] = useState(false)
@@ -72,7 +85,12 @@ export function Compose() {
 
   function showMedia() {
     setMedia(true)
-    requestAnimationFrame(() => document.getElementById("media-picker")?.scrollIntoView({ block: "center" }))
+    requestAnimationFrame(() =>
+      document.getElementById("media-picker")?.scrollIntoView({
+        block: "center",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+      })
+    )
   }
 
   const [media, setMedia] = useState(false)
@@ -270,7 +288,7 @@ export function Compose() {
               : "min-w-0 px-[27px] py-6 min-[1281px]:pl-[66px] min-[1281px]:pr-[69px] min-[1281px]:pt-[36px]"
           }
         >
-          {article && outline && (
+          <Disclosure open={article && outline}>
             <ol aria-label="Article outline" className="grid gap-2">
               {text.split("\n\n").map((paragraph, index) => (
                 <li key={index}>
@@ -290,7 +308,7 @@ export function Compose() {
                 </li>
               ))}
             </ol>
-          )}
+          </Disclosure>
           {!article && <PublishTabs tab={tab} onChange={selectChannel} onReset={resetChannel} />}
           <div className={article ? "grid" : "rounded-[14px] border focus-within:border-ring"}>
             <PostToolbar
@@ -313,13 +331,22 @@ export function Compose() {
               onWrite={write}
               onInsert={insert}
               onEmphasis={formatSelection}
-              onLink={() => toggleLink(!linking)}
+              linking={linking}
+              onLink={toggleLinkField}
               selection={selection}
             />
-            {linking && (
+            <Disclosure open={linking}>
               <div className="flex items-center gap-2">
                 <Input
+                  ref={linkInput}
                   aria-label="Link URL"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.stopPropagation()
+                      toggleLink(false)
+                      linkTrigger.current?.focus()
+                    }
+                  }}
                   type="url"
                   placeholder="https://"
                   value={link}
@@ -337,7 +364,7 @@ export function Compose() {
                   Insert URL
                 </Button>
               </div>
-            )}
+            </Disclosure>
             {article && (
               <div className="grid gap-6 pt-[36px] pb-4 pl-[7px] pr-4">
                 <ArticleSection post={p} />
@@ -518,7 +545,12 @@ export function Compose() {
                   <ImagePlus />
                   <span className="grow">Add media</span>
                 </Button>
-                <Button variant="outline" className="w-[148px] text-[13px]" onClick={() => toggleLink(!linking)}>
+                <Button
+                  variant="outline"
+                  className="w-[148px] text-[13px]"
+                  aria-expanded={linking}
+                  onClick={(event) => toggleLinkField(event.currentTarget)}
+                >
                   <Link2 />
                   <span className="grow">Add link</span>
                 </Button>
@@ -543,9 +575,9 @@ export function Compose() {
                   You can publish this post as text{p.channels.length === 2 ? " on both channels" : ""}.
                 </p>
               )}
-            {shared && media && !p.video && (
+            <Disclosure open={shared && media && !p.video}>
               <MediaPicker key={p.workspaceId + ":" + p.id} post={p} update={patch} close={() => setMedia(false)} />
-            )}
+            </Disclosure>
           </div>
           <Accordion
             multiple

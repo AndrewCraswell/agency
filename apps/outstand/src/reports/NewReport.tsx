@@ -114,6 +114,7 @@ export function NewReport({ parent }: NewReportProps) {
       )}
       {!unsaved && advanced && (
         <fieldset
+          data-motion="panel"
           ref={optionsGroup}
           aria-label="Layout, goals and measures"
           tabIndex={-1}
@@ -130,7 +131,10 @@ export function NewReport({ parent }: NewReportProps) {
         </fieldset>
       )}
       {!unsaved && !advanced && (
-        <div className="grid min-w-0 gap-7 [@media(max-height:850px)]:gap-4 [&_[data-slot=native-select-wrapper]]:w-full [&_select]:h-10 [&_select]:w-full">
+        <div
+          data-motion="reveal"
+          className="grid min-w-0 gap-7 [@media(max-height:850px)]:gap-4 [&_[data-slot=native-select-wrapper]]:w-full [&_select]:h-10 [&_select]:w-full"
+        >
           <Label className="grid gap-2">
             Workspace
             <NativeSelect value={workspaceId} onChange={(e) => pick(e.target.value)}>

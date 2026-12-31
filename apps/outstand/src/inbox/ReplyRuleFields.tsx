@@ -14,6 +14,7 @@ import { canSchedule } from "../domain/identity"
 import type { Post } from "../domain/model"
 import { needsReplyReview, replyRuleError, replySentiments } from "../domain/replyRules"
 import { Choice } from "../ui/Choice"
+import { Disclosure } from "../ui/Disclosure"
 
 type Props = {
   options: Post["variants"]
@@ -143,7 +144,7 @@ export function ReplyRuleFields({ options, onChange }: Props) {
               <FlaskConical /> Test rule
             </Button>
           </div>
-          {testing && (
+          <Disclosure open={testing}>
             <section className="grid gap-3 rounded-xl bg-muted p-4" aria-label="Rule preview">
               <Label className="grid gap-2">
                 Sample comment from Sam
@@ -165,7 +166,7 @@ export function ReplyRuleFields({ options, onChange }: Props) {
                 </output>
               )}
             </section>
-          )}
+          </Disclosure>
         </div>
       )}
     </>

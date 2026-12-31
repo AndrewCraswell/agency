@@ -7,6 +7,7 @@ import { useState } from "react"
 import type { Post } from "../domain/model"
 import { channelPost, firstComment } from "../domain/posts"
 import { Artwork } from "../ui/Artwork"
+import { Disclosure } from "../ui/Disclosure"
 
 type BatchSelectionProps = {
   queue: Post[]
@@ -84,7 +85,7 @@ export function BatchSelection({ queue, canApprove, onApprove, busy }: BatchSele
                   {open ? "Close" : label}
                 </Button>
               </div>
-              {open && (
+              <Disclosure open={open}>
                 <div className="grid gap-3 p-3 rounded-lg bg-muted">
                   {q.channels.map((c) => (
                     <div key={c} className="flex gap-3">
@@ -99,7 +100,7 @@ export function BatchSelection({ queue, canApprove, onApprove, busy }: BatchSele
                     </div>
                   ))}
                 </div>
-              )}
+              </Disclosure>
             </section>
           )
         })}

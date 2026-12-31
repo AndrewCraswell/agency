@@ -42,6 +42,7 @@ export function AccountSetup() {
 
           return (
             <Label
+              data-motion={expanded && !featured.includes(platform) ? "reveal" : undefined}
               className={
                 "flex cursor-pointer has-disabled:cursor-default rounded-xl xl:min-h-[71px] min-h-14 items-center max-xl:gap-2 gap-3 max-xl:px-2 px-4 motion-safe:transition-colors border text-[15px] [&>svg]:size-5 " +
                 (selected ? "bg-secondary border-primary" : "hover:bg-muted")

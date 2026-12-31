@@ -128,7 +128,7 @@ export function InvitationPreview({ workspaceId }: { workspaceId: string }) {
 
   return (
     <main className="connection-surface min-h-svh bg-neutral-50 dark:bg-muted px-4 py-6 sm:py-10 text-foreground wrap-anywhere">
-      <div className="mx-auto grid grid-cols-1 gap-4 max-w-150">
+      <div data-motion="reveal" className="mx-auto grid grid-cols-1 gap-4 max-w-150">
         <h1 className="sr-only">Review invitation</h1>
         {preview && (
           <>

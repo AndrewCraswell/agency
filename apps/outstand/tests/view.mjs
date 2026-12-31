@@ -20,6 +20,8 @@ export async function openView(page, id, { width, height } = catalog[id]) {
   await page.goto("/" + path, { waitUntil: "domcontentloaded" })
   await page.locator('[data-page="' + id + '"]').waitFor()
 
+  await page.locator('[data-slot="content-placeholder"]').waitFor({ state: "detached" })
+
   if (id === "07.12") {
     await page.getByText("Opening results…", { exact: true }).waitFor({ state: "hidden" })
   }

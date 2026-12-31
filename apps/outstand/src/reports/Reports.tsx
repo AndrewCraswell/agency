@@ -194,7 +194,7 @@ export function Reports() {
         )}
       </div>
       {selected && metrics.length > 0 && !listing && chooseHistory && (
-        <div className="flex flex-wrap items-center gap-3 text-muted-foreground text-sm">
+        <div data-motion="reveal" className="flex flex-wrap items-center gap-3 text-muted-foreground text-sm">
           {period.history.length > 0 && (
             <label className="flex flex-wrap items-center gap-3">
               Compare with

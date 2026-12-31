@@ -36,6 +36,7 @@ import { statuses } from "../domain/model"
 import { plusDays, localDate, monday } from "../domain/posts"
 import { matchesAccount } from "../domain/scheduling"
 import { Choice } from "../ui/Choice"
+import { Disclosure } from "../ui/Disclosure"
 import { EmptyState } from "../ui/EmptyState"
 import { ResultPages } from "../ui/ResultPages"
 import { Status } from "../ui/Status"
@@ -315,6 +316,108 @@ export function Planning({ parent }: { parent?: string }) {
     return <MissedTime parent={parent ?? "01.03"} />
   }
 
+  const persistentFilters = compact || feed || (list && !writing)
+
+  const filterBar = (
+    <div
+      data-motion={persistentFilters && filters ? "reveal" : undefined}
+      className={
+        filters
+          ? "grid grid-cols-2 min-[750px]:grid-cols-4 min-[1250px]:grid-cols-[1.3fr_1.45fr_1fr_1fr_1fr_auto] gap-3 items-center border-y mt-6 py-4 [&_[data-slot=native-select-wrapper]]:w-full [&_[data-slot=native-select-wrapper]]:max-w-none [&_select]:h-10"
+          : "flex gap-3 items-center flex-wrap py-2.5 max-[1281px]:pb-5 " +
+            (compact
+              ? "gap-[13px] max-[1281px]:pl-[9px] max-[1281px]:pr-6 max-[1281px]:pt-[13px] [&_select]:w-[159px] [&_select[aria-label=Client]]:w-[154px] [&_select[aria-label='Post_status']]:w-[168px]"
+              : "") +
+            (feed ? "border-t mt-7 pt-[18px] pb-3 gap-[18px] [&_select]:h-10 " : "") +
+            (list ? "border-t mt-7 pt-5 [&_select]:min-w-[288px]" : "")
+      }
+    >
+      {compact && !filters && account.session?.role !== "Member" && <WorkspacePicker all />}
+      {(filters || list) && (
+        <div className="relative">
+          <Search size={16} className="absolute right-3 top-3 text-muted-foreground pointer-events-none" />
+          <Input
+            className={filters ? "w-full h-10 pr-10" : "w-[310px] h-10 pr-10"}
+            placeholder="Find a post"
+            aria-label="Search posts"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+      )}
+      {filters && <AccountFilter accounts={accounts} value={destination?.id ?? ""} onChange={setAccountId} />}
+      {feed && (
+        <div className={filters ? undefined : "[&_select]:w-[220px]"}>
+          <Choice
+            label="Platform"
+            value={platform}
+            onChange={(value) => {
+              setPlatform(value)
+              setAccountId("")
+            }}
+            options={[
+              "All channels",
+              ...new Set(posts.filter((p) => p.format !== "Article").flatMap((p) => p.channels))
+            ]}
+          />
+        </div>
+      )}
+      {(feed || filters) && (
+        <div className={filters ? undefined : "[&_select]:w-[190px]"}>
+          <Choice label="Post label" value={activeLabel} onChange={setLabel} options={["All labels", ...labels]} />
+        </div>
+      )}
+      {!feed && !writing && (compact || filters) && (
+        <Choice
+          label="Format"
+          value={format}
+          options={["All formats", "Social", "Text", "Article"]}
+          onChange={setFormat}
+        />
+      )}
+      {list && !filters && <div className="grow" />}
+      {(compact || filters || list) && (
+        <Choice label="Post status" value={status} options={["All statuses", ...statuses]} onChange={setStatus} />
+      )}
+      <div className={compact || filters ? "flex gap-2" : "hidden"}>
+        {filters && filtered.length > 0 && (
+          <Button
+            variant="ghost"
+            disabled={!activeFilters}
+            size="icon"
+            title="Clear filters"
+            aria-label="Clear filters"
+            onClick={resetFilters}
+          >
+            <X />
+          </Button>
+        )}
+        {compact && (
+          <Button
+            variant={activeFilters ? "secondary" : "outline"}
+            size="icon"
+            aria-label="Filters"
+            aria-expanded={filters}
+            onClick={() => setFilters(!filters)}
+          >
+            <ListFilter />
+          </Button>
+        )}
+      </div>
+      {compact && !filters && (
+        <small
+          className="ml-auto flex gap-9 items-center text-sm pr-8"
+          title={Intl.DateTimeFormat().resolvedOptions().timeZone}
+        >
+          <strong className="text-foreground font-semibold">
+            {filtered.filter((p) => days.some((day) => p.date.startsWith(localDate(day)))).length} posts this week
+          </strong>
+          <span>{zoneName(start, workspaceZone(data.preferences, data.selected))}</span>
+        </small>
+      )}
+    </div>
+  )
+
   return (
     <>
       <div
@@ -404,104 +507,7 @@ export function Planning({ parent }: { parent?: string }) {
           New post
         </Button>
       </div>
-      {(compact || filters || feed || (list && !writing)) && (
-        <div
-          className={
-            filters
-              ? "grid grid-cols-2 min-[750px]:grid-cols-4 min-[1250px]:grid-cols-[1.3fr_1.45fr_1fr_1fr_1fr_auto] gap-3 items-center border-y mt-6 py-4 [&_[data-slot=native-select-wrapper]]:w-full [&_[data-slot=native-select-wrapper]]:max-w-none [&_select]:h-10"
-              : "flex gap-3 items-center flex-wrap py-2.5 max-[1281px]:pb-5 " +
-                (compact
-                  ? "gap-[13px] max-[1281px]:pl-[9px] max-[1281px]:pr-6 max-[1281px]:pt-[13px] [&_select]:w-[159px] [&_select[aria-label=Client]]:w-[154px] [&_select[aria-label='Post_status']]:w-[168px]"
-                  : "") +
-                (feed ? "border-t mt-7 pt-[18px] pb-3 gap-[18px] [&_select]:h-10 " : "") +
-                (list ? "border-t mt-7 pt-5 [&_select]:min-w-[288px]" : "")
-          }
-        >
-          {compact && !filters && account.session?.role !== "Member" && <WorkspacePicker all />}
-          {(filters || list) && (
-            <div className="relative">
-              <Search size={16} className="absolute right-3 top-3 text-muted-foreground pointer-events-none" />
-              <Input
-                className={filters ? "w-full h-10 pr-10" : "w-[310px] h-10 pr-10"}
-                placeholder="Find a post"
-                aria-label="Search posts"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </div>
-          )}
-          {filters && <AccountFilter accounts={accounts} value={destination?.id ?? ""} onChange={setAccountId} />}
-          {feed && (
-            <div className={filters ? undefined : "[&_select]:w-[220px]"}>
-              <Choice
-                label="Platform"
-                value={platform}
-                onChange={(value) => {
-                  setPlatform(value)
-                  setAccountId("")
-                }}
-                options={[
-                  "All channels",
-                  ...new Set(posts.filter((p) => p.format !== "Article").flatMap((p) => p.channels))
-                ]}
-              />
-            </div>
-          )}
-          {(feed || filters) && (
-            <div className={filters ? undefined : "[&_select]:w-[190px]"}>
-              <Choice label="Post label" value={activeLabel} onChange={setLabel} options={["All labels", ...labels]} />
-            </div>
-          )}
-          {!feed && !writing && (compact || filters) && (
-            <Choice
-              label="Format"
-              value={format}
-              options={["All formats", "Social", "Text", "Article"]}
-              onChange={setFormat}
-            />
-          )}
-          {list && !filters && <div className="grow" />}
-          {(compact || filters || list) && (
-            <Choice label="Post status" value={status} options={["All statuses", ...statuses]} onChange={setStatus} />
-          )}
-          <div className={compact || filters ? "flex gap-2" : "hidden"}>
-            {filters && filtered.length > 0 && (
-              <Button
-                variant="ghost"
-                disabled={!activeFilters}
-                size="icon"
-                title="Clear filters"
-                aria-label="Clear filters"
-                onClick={resetFilters}
-              >
-                <X />
-              </Button>
-            )}
-            {compact && (
-              <Button
-                variant={activeFilters ? "secondary" : "outline"}
-                size="icon"
-                aria-label="Filters"
-                aria-expanded={filters}
-                onClick={() => setFilters(!filters)}
-              >
-                <ListFilter />
-              </Button>
-            )}
-          </div>
-          {compact && !filters && (
-            <small
-              className="ml-auto flex gap-9 items-center text-sm pr-8"
-              title={Intl.DateTimeFormat().resolvedOptions().timeZone}
-            >
-              <strong className="text-foreground font-semibold">
-                {filtered.filter((p) => days.some((day) => p.date.startsWith(localDate(day)))).length} posts this week
-              </strong>
-              <span>{zoneName(start, workspaceZone(data.preferences, data.selected))}</span>
-            </small>
-          )}
-        </div>
-      )}
+      {persistentFilters ? filterBar : <Disclosure open={filters}>{filterBar}</Disclosure>}
       {id === "02.05" && (
         <div className="flex items-center gap-8 border-t mt-7 pt-4 [&_button]:w-[132px] [&_button]:text-[13px] [&_button]:font-semibold">
           <h2 className="grow font-bold">{weekTitle}</h2>

@@ -30,7 +30,7 @@ export function CompareVersions() {
     <>
       <ComposerHeader />
       <main className="min-h-[calc(100vh-77px)] bg-muted">
-        <div className="mx-auto w-[90%] max-w-[1228px] py-[37px]">
+        <div data-motion="reveal" className="mx-auto w-[90%] max-w-[1228px] py-[37px]">
           <div className="flex gap-3 items-center justify-between mb-[31px]">
             <div>
               <h1

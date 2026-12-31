@@ -53,7 +53,7 @@ export function ArticleDetails({ onCover }: { onCover: () => void }) {
   }
 
   return (
-    <aside className="bg-muted pl-[31px] pr-[33px] py-8 border-l">
+    <aside data-motion="panel" className="bg-muted pl-[31px] pr-[33px] py-8 border-l">
       <div className="flex items-center justify-between">
         <h2 className="text-[21px] font-bold">Article details</h2>
         <Badge variant="secondary" className="min-w-[104px] h-[25px] rounded-md">

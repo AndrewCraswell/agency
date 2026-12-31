@@ -28,7 +28,7 @@
 - [Desktop app](implementation.md) covers the local workspace, storage, provider setup and current limits.
 - [Agency demo](agency-demo.md) explains how to reopen six months of local client activity.
 - [Sample settings](settings.md) covers profiles, notifications, feedback and billing previews.
-- [Desktop checks](desktop-checks.md) covers error recovery, keyboard interactions and the visual regression suite.
+- [Desktop checks](desktop-checks.md) covers motion, error recovery, keyboard interactions and the visual regression suite.
 - [Desktop functionality](functionality.md) lists what works, what remains and how to test the first live client workflow.
 - [Client review](review-workflow.md) covers channel decisions, guest links, revisions and local scheduling.
 - [Analytics](analytics.md) covers historical measurements, hourly updates and posting suggestions.

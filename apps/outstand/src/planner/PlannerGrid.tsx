@@ -29,6 +29,7 @@ import { PostPopover } from "../ui/PostPopover"
 import { PostRow } from "../ui/PostRow"
 import { ResultPages } from "../ui/ResultPages"
 import { Status, statusColor } from "../ui/Status"
+import { useSurface } from "../ui/useSurface"
 import { hourlyPlacement, hourPosition } from "./calendar"
 import { Channels } from "./Channels"
 import { Reschedule } from "./Reschedule"
@@ -143,7 +144,8 @@ export function PlannerGrid({
   const hours = week.map((p) => Number(p.date.slice(11, 13)))
   const first = Math.min(8, ...hours)
   const last = Math.max(17, ...hours)
-  const { dragProps, dropProps, moving, close, target } = useCalendarMove(hourly, first, last)
+  const { dragProps, dropProps, moving: pendingMove, close, target } = useCalendarMove(hourly, first, last)
+  const { item: moving, visibility } = useSurface(pendingMove)
   const current = localDate(now)
   const withNotes = hourly && notes.some((n) => days.some((day) => localDate(day) === n.date))
 
@@ -200,7 +202,7 @@ export function PlannerGrid({
 
   return (
     <>
-      {moving && <Reschedule posts={[moving.post]} initial={moving.initial} onClose={close} />}
+      {moving && <Reschedule visibility={visibility} posts={[moving.post]} initial={moving.initial} onClose={close} />}
       {short && (
         <div className="flex gap-3 items-center min-[1281px]:pt-2 min-[1281px]:pb-1">
           <Tabs value={content} onValueChange={setContent}>

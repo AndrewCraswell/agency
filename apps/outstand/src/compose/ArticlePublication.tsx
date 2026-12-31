@@ -94,7 +94,7 @@ export function ArticlePublication() {
             </div>
           </footer>
         </article>
-        <aside className="border rounded-xl p-6 flex flex-col">
+        <aside data-motion="panel" className="border rounded-xl p-6 flex flex-col">
           {published ? (
             <>
               <h2 className="text-xl">Article link</h2>

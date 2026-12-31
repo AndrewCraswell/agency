@@ -259,6 +259,8 @@ export function Conversation({ chat, move, choose, reading, onBack }: Conversati
             <ChannelMark channel={chat.channel} />
           </div>
           <div
+            key={internal ? "note" : "reply"}
+            data-motion="reveal"
             className={
               "flex items-center gap-2 text-[13px] font-medium min-h-7 " +
               (internal ? "text-amber-900 dark:text-amber-100" : "text-primary")
@@ -349,7 +351,8 @@ export function Conversation({ chat, move, choose, reading, onBack }: Conversati
       <aside
         key={chat.id}
         aria-label="Contact profile"
-        className="max-[1152px]:hidden motion-safe:animate-reveal overflow-y-auto space-y-6 px-5 pt-[26px] pb-4"
+        data-motion="panel"
+        className="max-[1152px]:hidden overflow-y-auto space-y-6 px-5 pt-[26px] pb-4"
       >
         {profile}
       </aside>

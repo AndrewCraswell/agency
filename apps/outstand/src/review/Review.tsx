@@ -38,7 +38,7 @@ export function Review({ parent }: { parent?: string } = {}) {
           <Face name={nameOf(draft.workspaceId)} large />
           <h2>{nameOf(draft.workspaceId)}</h2>
         </header>
-        <div className="grid justify-center gap-14 pt-[54px] pb-6">
+        <div data-motion="reveal" className="grid justify-center gap-14 pt-[54px] pb-6">
           <Card className="w-[min(592px,90vw)] min-h-[633px] py-[41px]">
             <CardContent className="px-10 grid gap-6 grow content-stretch grid-rows-[auto_auto_1fr]">
               <h1 className="text-[26px]">

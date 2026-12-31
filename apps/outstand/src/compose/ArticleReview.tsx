@@ -61,7 +61,7 @@ export function ArticleReview() {
           )}
           <ArticleBody post={p} />
         </article>
-        <aside className="bg-muted px-[31px] pr-9 py-12 min-w-0 wrap-anywhere">
+        <aside data-motion="panel" className="bg-muted px-[31px] pr-9 py-12 min-w-0 wrap-anywhere">
           <h2 className="text-[23px] font-bold">Client sign-off</h2>
           <p className="mt-5 text-muted-foreground">Version {p.revision}</p>
           <div className="mt-[43px] grid gap-9">

@@ -7,6 +7,7 @@ import { useRef, useState } from "react"
 import { refreshReport, updateReport } from "../application/reportDrafts"
 import { canManage } from "../domain/identity"
 import { reportSetting } from "../domain/reportSettings"
+import { Disclosure } from "../ui/Disclosure"
 import { Field } from "../ui/Field"
 import { ReportPosts, useReportPosts } from "./ReportPosts"
 import { reportRoute } from "./reportRoute"
@@ -145,11 +146,8 @@ export function ReportDetail() {
               </Button>
             )}
           </div>
-          {suggested && (
-            <section
-              aria-label="Suggested summary"
-              className="rounded-lg p-4 mt-4 space-y-3 bg-muted motion-safe:animate-reveal"
-            >
+          <Disclosure open={suggested}>
+            <section aria-label="Suggested summary" className="rounded-lg p-4 mt-4 space-y-3 bg-muted">
               <output className="wrap-anywhere">{suggestion}</output>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -173,7 +171,7 @@ export function ReportDetail() {
                 </Button>
               </div>
             </section>
-          )}
+          </Disclosure>
           <Textarea
             ref={commentary}
             aria-label="Commentary"

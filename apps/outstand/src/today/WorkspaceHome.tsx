@@ -176,15 +176,22 @@ export function WorkspaceHome({ days }: { days: Date[] }) {
               aria-expanded={expanded}
               onClick={() => expand(!expanded)}
             >
-              <ArrowRight className={expanded ? "rotate-90" : undefined} /> {expanded ? "Show less" : "See all"}
+              <ArrowRight
+                className={expanded ? "motion-safe:transition-transform rotate-90" : "motion-safe:transition-transform"}
+              />{" "}
+              {expanded ? "Show less" : "See all"}
             </Button>
           </div>
           <fieldset aria-label="Workspace posts" className="grid min-w-0 divide-y border-t">
-            {(expanded ? coming : coming.slice(0, 4)).map((p) => (
+            {(expanded ? coming : coming.slice(0, 4)).map((p, index) => (
               <Button
                 key={p.id}
                 variant="ghost"
-                className={"w-full px-0 justify-start gap-3 " + (expanded ? "h-[54px]" : "h-[79px]")}
+                data-motion={index >= 4 ? "reveal" : undefined}
+                className={
+                  "w-full px-0 justify-start gap-3 motion-safe:transition-[height,background-color] " +
+                  (expanded ? "h-[54px]" : "h-[79px]")
+                }
                 onClick={() => edit(p, "02.09")}
               >
                 <span className={expanded ? "size-10 shrink-0" : "size-12 shrink-0"}>

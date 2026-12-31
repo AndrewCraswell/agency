@@ -30,7 +30,10 @@ export function PreviewPanel({ active, onPreview, onRemove, cropSlide, onSlide }
   const compare = () => edit(post, "03.12")
 
   return (
-    <section className="min-w-0 border-l bg-muted px-[33px] py-6 min-[1281px]:pl-[50px] min-[1281px]:pr-[56px] min-[1281px]:py-8">
+    <section
+      data-motion="panel"
+      className="min-w-0 border-l bg-muted px-[33px] py-6 min-[1281px]:pl-[50px] min-[1281px]:pr-[56px] min-[1281px]:py-8"
+    >
       <div className="flex gap-2 items-center min-h-8 min-[1281px]:min-h-10">
         <h2 className="grow text-[17px] min-[1281px]:text-lg">{carousel ? "Preview" : "Channel previews"}</h2>
         {count > 0 && carousel && (
@@ -68,6 +71,8 @@ export function PreviewPanel({ active, onPreview, onRemove, cropSlide, onSlide }
       ) : (
         <>
           <div
+            data-motion="reveal"
+            key={channels.join(",")}
             className={
               carousel
                 ? "max-w-[440px] mx-auto space-y-4 mt-[31px]"

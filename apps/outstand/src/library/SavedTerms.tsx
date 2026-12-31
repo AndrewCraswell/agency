@@ -16,6 +16,7 @@ import { useState } from "react"
 import { useOrganization } from "../context"
 import type { Workspace } from "../domain/model"
 import { Field } from "../ui/Field"
+import { useSurface } from "../ui/useSurface"
 
 type SavedTermsProps = { brand: Workspace; update: (next: Workspace) => void; locationsOnly?: boolean }
 
@@ -28,7 +29,8 @@ type Edit = Term & { collection: Collection; index?: number }
 export function SavedTerms({ brand, update, locationsOnly }: SavedTermsProps) {
   const { posts } = useOrganization()
   const [query, search] = useState("")
-  const [draft, edit] = useState<Edit>()
+  const [selected, edit] = useState<Edit>()
+  const { item: draft, visibility } = useSurface(selected)
   const address = draft?.collection === "savedLocations"
   const action = draft?.index === undefined ? "Add" : "Edit"
 
@@ -160,7 +162,7 @@ export function SavedTerms({ brand, update, locationsOnly }: SavedTermsProps) {
       </section>
       {draft && (
         <Dialog
-          open
+          {...visibility}
           onOpenChange={(open) => {
             if (!open) {
               edit(undefined)

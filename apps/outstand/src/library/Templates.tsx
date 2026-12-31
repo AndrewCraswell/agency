@@ -15,6 +15,7 @@ import { isVideoSource } from "../domain/media"
 import type { Workspace, PostTemplate } from "../domain/model"
 import { createPost } from "../domain/posts"
 import { Choice } from "../ui/Choice"
+import { useSurface } from "../ui/useSurface"
 import { TemplateDraft } from "./TemplateDraft"
 
 export function Templates({
@@ -29,7 +30,8 @@ export function Templates({
   const { edit, posts, data } = useOrganization()
   const [open, toggle] = useState(false)
   const [current, setCurrent] = useState<PostTemplate>()
-  const [using, selectTemplate] = useState<PostTemplate>()
+  const [activeTemplate, selectTemplate] = useState<PostTemplate>()
+  const { item: using, visibility } = useSurface(activeTemplate)
   const [locked, lock] = useState(false)
   const [assetId, setAsset] = useState("")
   const [removing, remove] = useState(false)
@@ -216,7 +218,14 @@ export function Templates({
           </Dialog>
         )}
       </div>
-      {using && <TemplateDraft workspaceId={brand.id} template={using} close={() => selectTemplate(undefined)} />}
+      {using && (
+        <TemplateDraft
+          visibility={visibility}
+          workspaceId={brand.id}
+          template={using}
+          close={() => selectTemplate(undefined)}
+        />
+      )}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-[19px] pt-[27px] pr-[6px]">
         {examples.map((t) => {
           const image = images.find((m) => m.id === t.asset)

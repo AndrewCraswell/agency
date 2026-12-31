@@ -26,6 +26,7 @@ import { createPost } from "../domain/posts"
 import { catalog, canonical } from "../layout"
 import { canOpen } from "../organization/access"
 import { useDirectory } from "../organization/useDirectory"
+import type { SurfaceVisibility } from "../ui/useSurface"
 import { matchingEntries, recentEntries, matchesWords, searchEntries, type SearchEntry } from "./search"
 import { SearchResult, type Result } from "./SearchResult"
 
@@ -39,11 +40,11 @@ const icons = {
   person: UserRound
 }
 
-type SearchPaletteProps = { close: () => void }
+type SearchPaletteProps = { close: () => void; visibility: SurfaceVisibility }
 
 const pageSize = 24
 
-export function SearchPalette({ close }: SearchPaletteProps) {
+export function SearchPalette({ close, visibility }: SearchPaletteProps) {
   const { data, id, account, workspace } = useOrganization()
   const directory = useDirectory(canOpen("13.07", account.session) && canOpen(canonical("13.07"), account.session))
   const active = data.selected || (id === "01.03" || id === "08.05" ? workspace?.id : "")
@@ -52,6 +53,7 @@ export function SearchPalette({ close }: SearchPaletteProps) {
   return (
     <SearchDialog
       close={close}
+      visibility={visibility}
       records={records}
       directoryError={directory.error}
       heading={active ? workspace?.name : "All workspaces"}
@@ -65,7 +67,7 @@ type SearchDialogProps = SearchPaletteProps & {
   heading?: string
 }
 
-function SearchDialog({ close, records, heading, directoryError }: SearchDialogProps) {
+function SearchDialog({ close, visibility, records, heading, directoryError }: SearchDialogProps) {
   const {
     id,
     data,
@@ -207,7 +209,7 @@ function SearchDialog({ close, records, heading, directoryError }: SearchDialogP
   return (
     <CommandDialog
       className="sm:max-w-[676px] max-h-[min(512px,80svh)] top-[max(10svh,calc(50svh-256px))] translate-y-0"
-      open
+      {...visibility}
       showCloseButton
       title="Search Outstand"
       description="Search posts, workspaces, media, conversations, accounts, people and pages."

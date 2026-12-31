@@ -6,6 +6,7 @@ import { useState } from "react"
 import { updateBrand } from "../application/workspaces"
 import { useOrganization } from "../context"
 import { canManage } from "../domain/identity"
+import { useSurface } from "../ui/useSurface"
 import { BrandIdentity } from "./BrandIdentity"
 import { BrandVoice } from "./BrandVoice"
 import { Media } from "./Media"
@@ -17,7 +18,8 @@ export function Library() {
   const { id, go, workspace, mediaId, change, flush, account } = useOrganization()
   const [brand, set] = useState(workspace)
   const [locationTab, setLocationTab] = useState(false)
-  const [showExamples, setShowExamples] = useState(false)
+  const [examples, setShowExamples] = useState(false)
+  const { item: showExamples, visibility } = useSurface(examples || undefined)
   const canEdit = canManage(account.session)
   const tab = locationTab && id === "10.03" ? "locations" : id
 
@@ -90,7 +92,7 @@ export function Library() {
       {id === "10.06" && <Templates brand={brand} update={set} editable={canEdit} />}
       {id === "10.02" && <BrandVoice brand={brand} update={set} onExamples={() => setShowExamples(true)} />}
       {id === "10.02" && showExamples && (
-        <VoiceExamples brand={brand} update={set} onClose={() => setShowExamples(false)} />
+        <VoiceExamples visibility={visibility} brand={brand} update={set} onClose={() => setShowExamples(false)} />
       )}
       {id === "10.03" && <SavedTerms brand={brand} update={set} locationsOnly={tab === "locations"} />}
       {id === "10.01" && <BrandIdentity brand={brand} update={set} />}
