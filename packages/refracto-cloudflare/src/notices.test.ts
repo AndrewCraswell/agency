@@ -90,6 +90,8 @@ describe("what someone hears about", () => {
   it("is an answer, but only once for each message", async () => {
     const id = await start("ada", message("Is this right?"))
     await reply("bob", id, message("Yes."))
+    expect(await read("ada")).toEqual(["reply by bob: Yes."])
+
     await reply("cleo", id, message("No.", mention("bob")))
 
     expect(await read("ada")).toEqual(["reply by cleo: No.", "reply by bob: Yes."])

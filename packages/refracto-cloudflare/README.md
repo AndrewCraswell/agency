@@ -267,9 +267,9 @@ Refracto works with the same image. Build a new one only when the capture image 
 ### Measure startup
 
 From the repository's `packages/refracto` folder, set `REFRACTO_FARM` and `REFRACTO_FARM_KEY` for a test farm. Run
-`node benchmark/farm.ts --modes project --machines 1 --early 0 --build-dir .refracto/storybook` with a finished
-Storybook. This uses the browsers and modes in the current folder's Refracto config. It keeps benchmark approvals
-separate. The farm receives the Storybook and incurs normal container charges.
+`node benchmark/farm.ts --modes project --machines 1 --build-dir .refracto/storybook` with a finished Storybook. This
+uses the browsers and modes in the current folder's Refracto config. It keeps benchmark approvals separate. The farm
+receives the Storybook and incurs normal container charges.
 
 Compare the time from requesting the farm to the first ready machine and to the first screenshot. The first interval
 includes scheduling, image preparation, loading the capture program and Playwright, starting browsers and drawing test
