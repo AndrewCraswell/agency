@@ -67,7 +67,7 @@ function traceStories(results: readonly StoryResult[]): Map<string, StoryTrace> 
   return new Map(results.map(({ key }) => [key, log.read(key)]))
 }
 
-function save(results: readonly StoryResult[], stories: Record<string, string>): SavedCaptures {
+function save(results: readonly StoryResult[], stories: Record<string, string>, since?: SavedCaptures): SavedCaptures {
   const requestedFiles = new Map([
     ["iframe.html", bytes("page")],
     ["logo.svg", bytes("logo")],
@@ -77,6 +77,7 @@ function save(results: readonly StoryResult[], stories: Record<string, string>):
   const saved = saveCaptures({
     tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
     run: { ...createRun(results), commit: "abc" },
+    since,
     conditions,
     fingerprints: fingerprintsOf(stories),
     requestedFiles: new Map([...requestedFiles].map(([file, bytes]) => [file, hashFile(bytes)])),
@@ -232,10 +233,45 @@ describe("selectStories", () => {
     expect(idsOf((await rest)?.toCapture)).toEqual(["online"])
   })
 
-  it("captures a mode again after its settings changed", async () => {
-    const wider = { default: { viewport: { width: 1400, height: 800 } } }
+  it.each([
+    { viewport: { width: 1400, height: 800 } },
+    { colorScheme: "dark" },
+    { globals: { locale: "fr" } },
+    { accessibility: false }
+  ] as const)("captures a mode again after changing %o", async (change) => {
+    const changed = { default: { ...modes.default!, ...change } }
 
-    expect(await select({ modes: wider })).toMatchObject({ captured: ["button", "card"] })
+    expect(await select({ modes: changed })).toMatchObject({ captured: ["button", "card"] })
+  })
+
+  it("only reuses a reverted PR capture while its original inputs and baseline still match", async () => {
+    const updated = resultOf("card", { visual: { status: "unchanged", image: "second", unstable: false } })
+    const since = save([updated], { card: "c2" }, saved)
+    const plan = planOf("card")
+
+    expect(await select({ since, plan })).toMatchObject({ left: ["card"] })
+    expect(await select({ since, plan, manifest: manifestOf({ card: "second" }) })).toMatchObject({
+      captured: ["card"]
+    })
+    expect(await select({ since, plan, files: { "logo.svg": "different" } })).toMatchObject({ captured: ["card"] })
+    expect(await select({ since, plan, conditions: { ...conditions, rendererId: "other" } })).toMatchObject({
+      captured: ["card"]
+    })
+  })
+
+  it("never reuses an old revision that depended on a remote answer", async () => {
+    const first = save([resultOf("online")], { online: "first" })
+    const since = save([resultOf("online")], { online: "second" }, first)
+
+    expect(
+      await select({
+        since,
+        plan: planOf("online"),
+        manifest: manifestOf({ online: "image-of-online" }),
+        fingerprintResult: { fingerprints: fingerprintsOf({ online: "first" }) },
+        askAgain: async () => "font"
+      })
+    ).toMatchObject({ captured: ["online"] })
   })
 
   it.each<[string, Parameters<typeof select>[0], string]>([

@@ -117,7 +117,7 @@ async function fingerprintPage(buildDir: string, page: string): Promise<Fingerpr
         continue
       }
 
-      const split = storybook.splitStories(file, names)
+      const split = storybook.splitStories(file, names, [...known.keys(), ...own.get(file)!.numbers.keys()])
 
       if (!split || shared.numbers.has(split.module)) {
         continue

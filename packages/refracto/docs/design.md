@@ -1655,6 +1655,8 @@ captured each time.
 **Individual Vite stories.** When the story index identifies each export and the loader points to a single module,
 Acorn separates independent story objects from shared code. All imports and shared code remain in each fingerprint.
 References between exports, initializers that can execute code and uncertain syntax keep the affected code shared.
+If the story module or a dependency leads back to the module, a helper can read any sibling export. Refracto keeps
+the whole module in that case and when it detects computed or escaped import paths in those files or the shared preview.
 Other build formats retain their existing dependency checks.
 
 **What else counts.** The engine keeps reusable results across runs in `captures.json`, with everything else that decides how

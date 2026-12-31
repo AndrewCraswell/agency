@@ -28,6 +28,61 @@ function isNode(value: unknown): value is AnyNode {
   return value instanceof Object && "type" in value && "start" in value && "end" in value
 }
 
+function visitChildren(node: AnyNode, visit: (node: AnyNode) => void) {
+  for (const value of Object.values(node)) {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (isNode(item)) {
+          visit(item)
+        }
+      }
+    } else if (isNode(value)) {
+      visit(value)
+    }
+  }
+}
+
+/** Only literal paths can be followed by the finished file reader. Ignore examples in strings and import.meta URLs. */
+export function hasIndirectImport(code: string): boolean {
+  if (!/\bimport\s*[(/]|\b(?:import|from)\s*["'][^"'\n]*[\\%]/.test(code)) {
+    return false
+  }
+
+  let indirect = false
+
+  const visit = (node: AnyNode) => {
+    if (indirect) {
+      return
+    }
+
+    if (
+      node.type === "ImportExpression" ||
+      node.type === "ImportDeclaration" ||
+      node.type === "ExportNamedDeclaration" ||
+      node.type === "ExportAllDeclaration"
+    ) {
+      const { source } = node
+
+      if (source) {
+        const literal = source.type === "Literal" || (source.type === "TemplateLiteral" && !source.expressions.length)
+        indirect = !literal || /[\\%]/.test(code.slice(source.start, source.end))
+
+        return
+      }
+    }
+
+    visitChildren(node, visit)
+  }
+
+  try {
+    visit(parse(code, { ecmaVersion: "latest", sourceType: "module" }))
+
+    return indirect
+  } catch {
+    return true
+  }
+}
+
 /** Split only independent, named story objects. The rest of the compiled module counts for every export. */
 export function storyExports(code: string, names: ReadonlySet<string>, normalize: (text: string) => string) {
   try {
@@ -109,17 +164,7 @@ export function storyExports(code: string, names: ReadonlySet<string>, normalize
         }
       }
 
-      for (const value of Object.values(node)) {
-        if (Array.isArray(value)) {
-          for (const item of value) {
-            if (isNode(item)) {
-              visit(item)
-            }
-          }
-        } else if (isNode(value)) {
-          visit(value)
-        }
-      }
+      visitChildren(node, visit)
     }
 
     visit(program)
