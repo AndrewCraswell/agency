@@ -3,6 +3,7 @@ import { pendingFor, remainingChannels, scheduleApproved } from "../domain/appro
 import type { Identity } from "../domain/identity"
 import type { Post } from "../domain/model"
 import type { Organization } from "../domain/model"
+import { reviewVersion } from "../domain/posts.ts"
 import { reviewRevision } from "./organizationQueries.ts"
 import { failure, type Snapshot, type ReviewStore, type Clock } from "./ports.ts"
 import { trackChanges, type ActivityTargets } from "./recordActivity.ts"
@@ -142,9 +143,9 @@ export function decideReview(
           reviewer: who,
           revision: p.revision,
           member: guest ? undefined : a.user,
-          captions: guest
+          versions: guest
             ? undefined
-            : Object.fromEntries(channels.map((channel) => [channel, p.variants[channel] ?? p.body])),
+            : Object.fromEntries(channels.map((channel) => [channel, reviewVersion(p, channel)])),
           channels,
           at,
           round: p.reviewRound

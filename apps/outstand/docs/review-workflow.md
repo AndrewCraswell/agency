@@ -36,7 +36,14 @@ Reopening the same invitation in a verified browser resumes the review while its
 
 ## Compare versions and check progress
 
-Choose **Compare versions** to read the captions and first comments for the channels awaiting your approval. Signed-in reviewers can also compare a revised caption with the last one they personally approved for that channel. A guest link only shows the current versions on that invitation. Private draft history stays with the team.
+Choose **Compare versions** to read the captions and first comments for the channels awaiting your approval.
+Signed-in reviewers can compare both with the last version they personally approved for that channel.
+If the media changed, check the current preview. A guest link only shows the current versions on that
+invitation. Private draft history stays with the team.
+
+Select a channel before you leave a comment. Switching channels keeps a separate draft and audience for
+each one. Team members can **Resolve** a comment when the change is ready or **Reopen** it for another
+look. The message stays in the discussion. Neither action changes a vote or approves the post.
 
 In the queue, J and K move between posts. A and R focus the approval and change controls. Press Enter to open the selected dialog. These shortcuts stay off while you type feedback.
 

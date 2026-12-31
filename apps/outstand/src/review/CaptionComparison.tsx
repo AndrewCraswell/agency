@@ -29,6 +29,7 @@ type ComparisonProps = { post: Post; active: string; channels: string[] }
 export function CaptionComparison({ post, active, channels }: ComparisonProps) {
   const previous = post.previousApproval?.[active]
   const current = post.variants[active] ?? post.body
+  const nextComment = firstComment(post, active)
 
   if (!previous && channels.length < 2) {
     return null
@@ -69,6 +70,34 @@ export function CaptionComparison({ post, active, channels }: ComparisonProps) {
                   <CaptionChanges body={current} other={previous.caption} />
                 </div>
               </div>
+            )}
+            {previous.firstComment !== nextComment && (
+              <>
+                <h3>First comment</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border p-4">
+                    <b>Version {previous.revision}</b>
+                    {previous.firstComment ? (
+                      <CaptionChanges body={previous.firstComment} other={nextComment} previous />
+                    ) : (
+                      <p>No first comment</p>
+                    )}
+                  </div>
+                  <div className="space-y-2 rounded-xl border p-4">
+                    <b>Version {post.revision}</b>
+                    {nextComment ? (
+                      <CaptionChanges body={nextComment} other={previous.firstComment} />
+                    ) : (
+                      <p>No first comment</p>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+            {previous.mediaChanged && (
+              <p className="rounded-lg bg-secondary p-3">
+                The media changed. Check the {active} preview before approving.
+              </p>
             )}
           </section>
         )}

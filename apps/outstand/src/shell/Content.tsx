@@ -1,15 +1,16 @@
 import { lazy } from "react"
 import { ArticleReview } from "../compose/ArticleReview"
-import { Connections } from "../connections/Connections"
 import { useOrganization } from "../context"
 import { Delivery } from "../delivery/Delivery"
-import { InboxView } from "../inbox/InboxView"
 import { Library } from "../library/Library"
 import { Planning } from "../planner/Planning"
 import { Review } from "../review/Review"
-import { SettingsView } from "../settings/SettingsView"
 import { FirstWeek } from "../setup/FirstWeek"
 import { Today } from "../today/Today"
+
+const Connections = lazy(async () => ({ default: (await import("../connections/Connections")).Connections }))
+const InboxView = lazy(async () => ({ default: (await import("../inbox/InboxView")).InboxView }))
+const SettingsView = lazy(async () => ({ default: (await import("../settings/SettingsView")).SettingsView }))
 
 const Reports = lazy(async () => ({ default: (await import("../reports/Reports")).Reports }))
 

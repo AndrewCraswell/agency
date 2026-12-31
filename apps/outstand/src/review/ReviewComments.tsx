@@ -2,9 +2,9 @@ import { Badge } from "@buildkitgg/shadcn/badge"
 import { Button } from "@buildkitgg/shadcn/button"
 import { Tabs, TabsTrigger, TabsList } from "@buildkitgg/shadcn/tabs"
 import { Textarea } from "@buildkitgg/shadcn/textarea"
-import { Clock, CircleCheck, Send, Lock, ArrowRight, PencilLine } from "lucide-react"
+import { Clock, CircleCheck, RotateCcw, Send, Lock, ArrowRight, PencilLine } from "lucide-react"
 import { useState } from "react"
-import { addReviewComment } from "../application/postTransitions"
+import { addReviewComment, setCommentResolution } from "../application/postTransitions"
 import { workspaceChannels } from "../application/reviewQueue"
 import { useOrganization } from "../context"
 import { approvalProgress, currentVotes, threshold } from "../domain/approval"
@@ -15,13 +15,19 @@ import { ClientComment } from "./ClientComment"
 import { ReviewReminder } from "./ReviewReminder"
 import { reviewDate, reviewEntryKey } from "./reviewState"
 
-type ReviewCommentsProps = { post: Post; clientView: boolean }
+type ReviewCommentsProps = { post: Post; clientView: boolean; channel: string }
 
-export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
+export function ReviewComments({ post, clientView, channel }: ReviewCommentsProps) {
   const { account, change, data, edit, flush } = useOrganization()
   const contributor = account.session?.access === "Contributor"
-  const [note, write] = useState("")
-  const [visibility, choose] = useState("Team only")
+  const [drafts, setDrafts] = useState<Record<string, { note: string; visibility: string }>>({})
+  const { note, visibility } = drafts[channel] ?? { note: "", visibility: "Team only" }
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState("")
+
+  const update = (text: string, audience: string) =>
+    setDrafts((all) => ({ ...all, [channel]: { note: text, visibility: audience } }))
+
   const comments = post.comments?.filter((c) => !clientView || !c.private) ?? []
   const notes = clientView ? [] : post.notes.filter((n) => !comments.some((c) => c.text === n))
 
@@ -29,18 +35,42 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
   const votes = currentVotes(post)
   const workspacePending = post.status === "Approved" && !!post.clientReview?.length
 
-  async function add() {
-    if (contributor || clientView || !note.trim()) {
+  async function saveComment(index?: number) {
+    if (busy || contributor || clientView || (index === undefined && !note.trim())) {
       return
     }
 
-    const updated = change(
-      (w) => addReviewComment(w, post, note, visibility === "Team only", new Date()),
-      "Added a review comment"
-    )
+    wait(true)
+    fail("")
 
-    if (updated && (await flush())) {
-      write("")
+    try {
+      const resolve = index !== undefined && !comments[index].resolved
+
+      const updated =
+        index === undefined
+          ? change(
+              (w) => addReviewComment(w, post, note, visibility === "Team only", new Date(), channel),
+              "Added a review comment"
+            )
+          : change(
+              (w) => setCommentResolution(w, post, index, resolve, new Date(), account.session),
+              resolve ? "Resolved a review comment" : "Reopened a review comment"
+            )
+
+      if (!updated) {
+        fail("The discussion changed. Reload to see the latest comments.")
+
+        return
+      }
+
+      // The comment is already in the local save queue. Recovery retries that exact edit.
+      if (index === undefined) {
+        update("", "Team only")
+      }
+
+      await flush()
+    } finally {
+      wait(false)
     }
   }
 
@@ -189,7 +219,7 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
             >
               <Face name={c.author} />
               <b className="grow">{c.author}</b>
-              <small>
+              <small className="max-[1281px]:text-[11px]">
                 {new Date(c.at).toLocaleString("en-US", {
                   month: "short",
                   day: "numeric",
@@ -197,6 +227,19 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
                   minute: "2-digit"
                 })}
               </small>
+              {!clientView && !contributor && (
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  focusableWhenDisabled
+                  disabled={busy}
+                  title={c.resolved ? "Reopen comment" : "Resolve comment"}
+                  aria-label={(c.resolved ? "Reopen" : "Resolve") + " comment by " + c.author}
+                  onClick={() => saveComment(index)}
+                >
+                  {c.resolved ? <RotateCcw /> : <CircleCheck />}
+                </Button>
+              )}
             </div>
             {c.private && (
               <small className="flex items-center gap-1 text-amber-800 dark:text-amber-100">
@@ -205,6 +248,17 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
               </small>
             )}
             <p className="whitespace-pre-wrap wrap-anywhere leading-[19px]">{c.text}</p>
+            {(!!c.channels?.length || c.resolved) && (
+              <div className="flex flex-wrap gap-1 items-center text-muted-foreground">
+                {!!c.channels?.length && <small>{c.channels.join(", ")}</small>}
+                {c.resolved && (
+                  <small className="flex items-center gap-1 text-primary">
+                    <CircleCheck size={14} />
+                    Resolved by {c.resolved.by}
+                  </small>
+                )}
+              </div>
+            )}
           </section>
         ))}
         {notes.map((n, i) => (
@@ -215,10 +269,11 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
         ))}
         {!comments.length && !notes.length && <p className="text-muted-foreground">No comments yet.</p>}
       </div>
-      {clientView && <ClientComment post={post} />}
+      {error && <p role="alert">{error}</p>}
+      {clientView && <ClientComment post={post} channel={channel} />}
       {!clientView && !contributor && (
-        <section className="grid gap-3 mt-auto pt-1 max-[1149px]:gap-2">
-          <Tabs value={visibility} onValueChange={choose}>
+        <section className="grid gap-3 mt-auto min-[1281px]:pt-1 max-[1149px]:gap-2">
+          <Tabs value={visibility} onValueChange={(value) => update(note, value)}>
             <TabsList aria-label="Comment visibility" className="w-full">
               <TabsTrigger value="Everyone">Everyone</TabsTrigger>
               <TabsTrigger value="Team only">Team only</TabsTrigger>
@@ -228,17 +283,20 @@ export function ReviewComments({ post, clientView }: ReviewCommentsProps) {
             <Textarea
               className="min-h-12 pr-12 resize-none"
               aria-label="Review note"
-              placeholder={visibility === "Team only" ? "Write a private note" : "Add a comment"}
+              placeholder={(visibility === "Team only" ? "Private note on " : "Comment on ") + channel}
               value={note}
-              onChange={(e) => write(e.target.value)}
+              disabled={busy}
+              maxLength={4000}
+              onChange={(e) => update(e.target.value, visibility)}
             />
             <Button
               variant="ghost"
               size="icon-sm"
               className="absolute bottom-2 right-2"
               aria-label="Add comment"
-              disabled={!note.trim()}
-              onClick={add}
+              focusableWhenDisabled
+              disabled={busy || !note.trim()}
+              onClick={() => saveComment()}
             >
               <Send />
             </Button>

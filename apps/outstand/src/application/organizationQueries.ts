@@ -22,6 +22,13 @@ export function weekSummary(organization: Organization, start: string, workspace
   const until = localDate(plusDays(first, 7))
   const workspaces = organization.workspaces.filter((c) => !workspaceId || c.id === workspaceId)
   const { goals } = weeklyProgress(workspaces, organization.posts, first)
+  const holds = new Map<string, number>()
+
+  for (const post of organization.posts) {
+    if (post.status === "On hold" && post.date >= start && post.date < until) {
+      holds.set(post.workspaceId, (holds.get(post.workspaceId) ?? 0) + 1)
+    }
+  }
 
   const zones = new Set(
     workspaces.map((c) => organization.preferences[c.id + "Scheduling time zone"] || "America/Los_Angeles")
@@ -35,9 +42,7 @@ export function weekSummary(organization: Organization, start: string, workspace
       workspaceId: workspace.id,
       planned: weekly.actual,
       target: weekly.count,
-      held: organization.posts.filter(
-        (p) => p.workspaceId === workspace.id && p.status === "On hold" && p.date >= start && p.date < until
-      ).length
+      held: holds.get(workspace.id) ?? 0
     }))
   }
 }

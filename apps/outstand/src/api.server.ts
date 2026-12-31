@@ -10,7 +10,7 @@ import { guestApi, manageGuests } from "./adapters/server/guest.server"
 import { apiProblem, failed, conflict, forbidden, problem as error } from "./adapters/server/http.server"
 import { media } from "./adapters/server/media.server"
 import { patchResources } from "./adapters/server/organizationController.server"
-import { organizationRepository } from "./adapters/server/organizationRepository.server"
+import { organizationRepository, workspaceScope } from "./adapters/server/organizationRepository.server"
 import { organizationResources } from "./adapters/server/organizationResources.server"
 import { organizationRoutes, readScope } from "./adapters/server/organizationRoutes.server"
 import { issueToken, resolveToken } from "./adapters/server/organizationTokens.server"
@@ -20,7 +20,7 @@ import schema from "./adapters/server/schema.sql?raw"
 import { authorize, sandbox } from "./adapters/server/simulation.server.ts"
 import { simulationRoutes } from "./adapters/server/simulationRoutes.server.ts"
 import { readSite } from "./adapters/server/websiteImport.server"
-import { unchangedWorkspace, workspaceTag } from "./adapters/server/workspaceValidator.server"
+import { unchangedWorkspace, workspaceRefresh, workspaceTag } from "./adapters/server/workspaceValidator.server"
 import { hash } from "./application/deliveryPolicy.ts"
 import { OrganizationService } from "./application/organization"
 import { canManage } from "./domain/identity"
@@ -222,11 +222,14 @@ export async function api(request: Request, bindings: Bindings) {
     return simulationRoutes(request, db, organizationId, actor?.user)
   }
 
+  const opening = url.pathname === "/api/organization" && request.method === "GET"
+  const scope = opening && actor ? workspaceScope : undefined
+
   const repository = organizationRepository(
     db,
     organizationId,
     actor,
-    request.method === "GET" && resource ? readScope(url) : undefined
+    request.method === "GET" && resource ? readScope(url) : scope
   )
 
   const resources = organizationResources(db, organizationId, actor?.role === "Member" ? actor.workspaceId : undefined)
@@ -240,7 +243,7 @@ export async function api(request: Request, bindings: Bindings) {
     actor && user ? { actor, name: user.name, email: user.email } : undefined
   )
 
-  if (url.pathname === "/api/organization" && request.method === "GET") {
+  if (opening) {
     const account = {
       session: actor,
       sampleId: demo ? await hash(organizationId) : undefined,
@@ -264,8 +267,17 @@ export async function api(request: Request, bindings: Bindings) {
     const due = local ? service.nextReminderAt(state) : 0
     headers.set("ETag", await workspaceTag(account, state.revision, document.accounts, due))
 
+    const result = await workspaceRefresh(
+      db,
+      account,
+      tag,
+      request.headers.get("X-Outstand-Base"),
+      state.revision,
+      document
+    )
+
     return Response.json(
-      { ...account, revision: state.revision, document, remindersDue: !!due && due <= Date.now() },
+      { ...account, revision: state.revision, ...result, remindersDue: !!due && due <= Date.now() },
       { headers }
     )
   }

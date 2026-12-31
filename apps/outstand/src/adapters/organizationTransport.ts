@@ -1,6 +1,7 @@
 import { z } from "zod"
-import { StaleOrganization, type OrganizationTransport } from "../application/organizationSession.ts"
+import { SignInRequired, StaleOrganization, type OrganizationTransport } from "../application/organizationSession.ts"
 import { resourcePatch } from "../application/resourcePatch.ts"
+import { refreshOrder, restoreRows } from "../application/workspaceRefresh.ts"
 import { organizationResponse, revisionResponse, snapshot } from "../domain/model.ts"
 import { organizationHeaders, readJson } from "./httpClient.ts"
 
@@ -12,11 +13,15 @@ export function organizationTransport(
   send: typeof fetch = fetch
 ): OrganizationTransport {
   return {
-    async open(signal, previous) {
+    async open(signal, previous, cached) {
       const headers = new Headers()
 
       if (previous?.validator && !guest) {
         headers.set("If-None-Match", previous.validator)
+
+        if (cached) {
+          headers.set("X-Outstand-Base", String(cached.revision))
+        }
       }
 
       const response = await send(guest ? "/api/guest/workspace" : "/api/organization", { signal, headers })
@@ -41,8 +46,29 @@ export function organizationTransport(
         throw new Error("Couldn’t load the workspace.")
       }
 
-      const initial = organizationResponse.extend({ remindersDue: z.boolean().optional() }).parse(await response.json())
-      const { remindersDue, ...state } = initial
+      const initial = organizationResponse
+        .extend({ remindersDue: z.boolean().optional(), order: refreshOrder.optional() })
+        .parse(await response.json())
+
+      const { remindersDue, order, ...state } = initial
+
+      if (order) {
+        if (
+          !cached ||
+          order.revision !== cached.revision ||
+          !previous?.session ||
+          guest ||
+          previous.session.organizationId !== state.session?.organizationId ||
+          previous.session.user !== state.session.user ||
+          previous.session.role !== state.session.role ||
+          previous.session.access !== state.session.access ||
+          state.session.role === "Member"
+        ) {
+          throw new Error("Reload to refresh the workspace.")
+        }
+
+        state.document = restoreRows(cached.document, state.document, order)
+      }
 
       if (previous?.session && !state.session) {
         if (!signal.aborted) {
@@ -67,10 +93,15 @@ export function organizationTransport(
         "/api/organizations/" + (account.session?.organizationId ?? "sample") + patch.suffix,
         {
           method: "PATCH",
+          signal: AbortSignal.timeout(30000),
           headers: { ...organizationHeaders(account), ...patch.headers },
           body: JSON.stringify(patch.body)
         }
       )
+
+      if (response.status === 401) {
+        throw new SignInRequired()
+      }
 
       if (response.status === 409 || response.status === 412) {
         throw new StaleOrganization()

@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
 import {
   Activity,
+  Search,
   BookOpen,
   Clock,
   Send,
@@ -422,6 +423,9 @@ export function ManagedAccounts() {
   const { state, result, reload, reading, busy } = service
   const blog = id.startsWith("05.")
   const [filter, changeFilter] = useState("All accounts")
+  const [query, search] = useState("")
+  const term = query.trim().toLowerCase()
+  const matches = (name: string, platform: string) => (name + " " + platform).toLowerCase().includes(term)
   const destinations = state.accounts.filter((item) => sites.includes(item.platform) === blog)
 
   const issues = destinations.filter((item) => connectionHealth(item, now).reconnect)
@@ -434,6 +438,11 @@ export function ManagedAccounts() {
   const waiting = requests.flatMap((item) =>
     item.steps.filter((step) => !step.connected).map((step) => ({ item, platform: platformName(step.platform) }))
   )
+
+  const results = rows.filter((entry) => matches(entry.name, entry.platform))
+
+  const outstanding =
+    filter === "Needs action" ? [] : waiting.filter(({ platform }) => matches(workspace.name, platform))
 
   if (!account.connected) {
     return (
@@ -529,25 +538,38 @@ export function ManagedAccounts() {
           </CardContent>
         </Card>
       )}
-      <Tabs value={filter} onValueChange={changeFilter} className="connection-surface overflow-x-auto border-b">
-        <TabsList
-          variant="line"
-          aria-label="Account status"
-          className="[&_[role=tab]]:text-[13px] max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]]:px-1"
-        >
-          <TabsTrigger value="All accounts">
-            All <small>{destinations.length + waiting.length}</small>
-          </TabsTrigger>
-          <TabsTrigger value="Needs action">
-            Needs action {issues.length > 0 && <small>{issues.length}</small>}
-          </TabsTrigger>
-          {!blog && (
-            <TabsTrigger value="Waiting for client">
-              Waiting for client <small>{waiting.length}</small>
+      <div className="connection-surface flex items-center justify-between flex-wrap gap-2 border-b">
+        <Tabs value={filter} onValueChange={changeFilter} className="overflow-x-auto">
+          <TabsList
+            variant="line"
+            aria-label="Account status"
+            className="[&_[role=tab]]:text-[13px] max-sm:[&_[role=tab]]:text-xs max-sm:[&_[role=tab]]:px-1"
+          >
+            <TabsTrigger value="All accounts">
+              All <small>{destinations.length + waiting.length}</small>
             </TabsTrigger>
-          )}
-        </TabsList>
-      </Tabs>
+            <TabsTrigger value="Needs action">
+              Needs action {issues.length > 0 && <small>{issues.length}</small>}
+            </TabsTrigger>
+            {!blog && (
+              <TabsTrigger value="Waiting for client">
+                Waiting for client <small>{waiting.length}</small>
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </Tabs>
+        <div className="relative mb-1 max-sm:w-full">
+          <Search className="absolute top-1/2 -translate-y-1/2 left-3 size-4 text-muted-foreground pointer-events-none" />
+          <Input
+            type="search"
+            aria-label="Search accounts"
+            placeholder="Search accounts"
+            className="pl-9 sm:w-52"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
+      </div>
       <div className="connection-surface rounded-xl border overflow-hidden">
         <Table className="max-md:block max-md:[&_td]:p-0 md:[&_td]:px-4 [&_th]:px-4 md:[&_td]:h-14 [&_th]:text-xs [&_th]:text-muted-foreground text-[13px]">
           <TableHeader className="max-md:sr-only">
@@ -560,7 +582,7 @@ export function ManagedAccounts() {
             </TableRow>
           </TableHeader>
           <TableBody className="max-md:block">
-            {rows.map((item) => (
+            {results.map((item) => (
               <AccountRow
                 key={item.id}
                 highlighted={item.id === highlighted}
@@ -572,33 +594,42 @@ export function ManagedAccounts() {
                 <AccountActions entry={item} service={service} />
               </AccountRow>
             ))}
-            {filter !== "Needs action" &&
-              waiting.map(({ item, platform }) => (
-                <AccountRow
-                  key={item.id + platform}
-                  name={workspace.name}
-                  platform={platform}
-                  status="Waiting for client"
-                  sender={item.sender}
-                >
-                  {item.inviteUrl && (
-                    <a
-                      href={invitationPath(item.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                    >
-                      {item.sentAt ? "Review reminder" : "Review invitation"}
-                    </a>
-                  )}
-                </AccountRow>
-              ))}
+            {outstanding.map(({ item, platform }) => (
+              <AccountRow
+                key={item.id + platform}
+                name={workspace.name}
+                platform={platform}
+                status="Waiting for client"
+                sender={item.sender}
+              >
+                {item.inviteUrl && (
+                  <a
+                    href={invitationPath(item.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    {item.sentAt ? "Review reminder" : "Review invitation"}
+                  </a>
+                )}
+              </AccountRow>
+            ))}
           </TableBody>
         </Table>
       </div>
-      {filter === "Needs action" && !rows.length && <p>No accounts need attention.</p>}
-      {filter === "Waiting for client" && !waiting.length && <p>No pending accounts.</p>}
-      {filter === "All accounts" && !destinations.length && !waiting.length && !reading && (
+      {term && (
+        <output className="flex gap-3 items-center">
+          {results.length + outstanding.length === 0
+            ? "No matching accounts."
+            : "Matching accounts " + (results.length + outstanding.length)}
+          <Button size="sm" variant="outline" onClick={() => search("")}>
+            Clear search
+          </Button>
+        </output>
+      )}
+      {!term && filter === "Needs action" && !rows.length && <p>No accounts need attention.</p>}
+      {!term && filter === "Waiting for client" && !waiting.length && <p>No pending accounts.</p>}
+      {!term && filter === "All accounts" && !destinations.length && !waiting.length && !reading && (
         <p className="text-muted-foreground">
           No {blog ? "sites" : "social accounts"} connected for {workspace.name}.
         </p>

@@ -48,6 +48,76 @@ async function open(page, path) {
 
 const button = (p, name) => p.getByRole("button", { name, exact: true }).first()
 
+await test("the review queue preserves a discussion through sign-in, resolution and reopening", async (t) => {
+  const page = await desktop(t)
+  const path = "/" + views["07.02"].path
+  await open(page, path)
+  const text = "Please confirm the opening time."
+  const note = page.getByLabel("Review note", { exact: true })
+  await note.fill(text)
+  await page.route("**/api/organizations/**", (route) => route.fulfill({ status: 401, json: { error: "Expired" } }), {
+    times: 1
+  })
+  await button(page, "Add comment").press("Enter")
+  const dialog = page.getByRole("dialog", { name: "Changes haven’t synced" })
+  await dialog.getByRole("link", { name: "Open sign-in in a new tab" }).waitFor()
+  await capture(page, "07.02-expired")
+  await button(dialog, "Retry save").press("Enter")
+  await dialog.waitFor({ state: "hidden" })
+  const comment = page.getByText(text, { exact: true }).locator("..")
+  const action = (label) => comment.getByRole("button", { name: new RegExp("^" + label + " comment by") })
+  await action("Resolve").waitFor()
+  assert.equal(await note.inputValue(), "")
+  await capture(page, "07.02-feedback")
+
+  const save = () =>
+    page.waitForResponse((r) => r.url().includes("/api/organizations/") && r.request().method() === "PATCH" && r.ok())
+
+  await Promise.all([save(), action("Resolve").press("Enter")])
+  assert.ok(await action("Reopen").evaluate((element) => document.activeElement === element))
+  await open(page, path)
+  await action("Reopen").waitFor()
+  await capture(page, "07.02-resolved")
+  await Promise.all([save(), action("Reopen").press("Enter")])
+  await open(page, path)
+  await action("Resolve").waitFor()
+  assert.equal(await comment.count(), 1)
+})
+
+await test("conflicts keep edits available for export until the user explicitly discards them", async (t) => {
+  const page = await desktop(t, { expectConflict: true })
+  await open(page, "/" + views["07.02"].path)
+  const note = "Local copy of feedback"
+  await page.getByLabel("Review note").fill(note)
+  await page.route("**/api/organizations/**", (route) => route.fulfill({ status: 409, json: { error: "Conflict" } }), {
+    times: 1
+  })
+  await button(page, "Add comment").click()
+  const dialog = page.getByRole("dialog", { name: "Changes haven’t synced" })
+  const discard = button(dialog, "Discard edits and reload")
+  await discard.waitFor()
+  assert.equal(await button(dialog, "Retry save").count(), 0)
+  await capture(page, "07.02-conflict")
+
+  const [copy] = await Promise.all([
+    page.waitForEvent("download"),
+    button(dialog, "Download organization data").click()
+  ])
+
+  const stream = await copy.createReadStream()
+  const chunks = []
+
+  for await (const chunk of stream) {
+    chunks.push(chunk)
+  }
+
+  const data = JSON.parse(Buffer.concat(chunks).toString())
+  assert.ok(data.posts.some((post) => post.comments?.some((item) => item.text === note)))
+  await discard.press("Enter")
+  await dialog.waitFor({ state: "hidden" })
+  assert.equal(await page.getByText(note, { exact: true }).count(), 0)
+})
+
 await test("a failed first load stays out of setup and retries in place without losing the route", async (t) => {
   const page = await desktop(t, { expectUnavailable: true })
   const suspended = Promise.withResolvers()
@@ -1410,6 +1480,15 @@ await test("the signed-in chooser and invitation fit Pencil and create one porta
   assert.ok(await table.evaluate((el) => el.scrollWidth <= el.clientWidth))
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   await p.setViewportSize({ width: 1440, height: 900 })
+  const search = p.getByRole("searchbox", { name: "Search accounts" })
+  await search.fill("Google")
+  await p.getByText(/^Matching accounts 1/).waitFor()
+  assert.equal(await reminder.count(), 1)
+  await capture(p, "11.01-search")
+  await search.fill("unavailable")
+  await p.getByText(/^No matching accounts\./).waitFor()
+  await button(p, "Clear search").press("Enter")
+  assert.equal(await reminder.count(), 2)
   await p.getByRole("tab", { name: "Access requests" }).click()
   await dialog.getByText("0 of 2 connected").waitFor()
   assert.equal(await dialog.getByRole("link", { name: "Preview portal" }).getAttribute("href"), invite.inviteUrl)

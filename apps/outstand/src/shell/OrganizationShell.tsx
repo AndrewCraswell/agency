@@ -283,7 +283,7 @@ export function OrganizationShell() {
             aria-keyshortcuts="Meta+K Control+K"
             variant="outline"
             className={
-              "justify-start text-[13px] font-semibold shadow-none max-md:size-9 max-md:justify-center min-[1281px]:w-[264px] min-[1281px]:bg-muted min-[1281px]:border-transparent min-[1281px]:text-muted-foreground min-[1281px]:font-normal " +
+              "justify-start text-[13px] font-semibold shadow-none max-md:size-9 max-md:justify-center md:max-[1281px]:h-8 min-[1281px]:w-[264px] min-[1281px]:bg-muted min-[1281px]:border-transparent min-[1281px]:text-muted-foreground min-[1281px]:font-normal " +
               (withWeek ? "w-[190px]" : "w-[205px]")
             }
             onClick={() => open("search")}

@@ -24,6 +24,7 @@ const include = [
   "@buildkitgg/shadcn/label",
   "@buildkitgg/shadcn/native-select",
   "@buildkitgg/shadcn/progress",
+  "@buildkitgg/shadcn/scroll-area",
   "@buildkitgg/shadcn/separator",
   "@buildkitgg/shadcn/sheet",
   "@buildkitgg/shadcn/sidebar",

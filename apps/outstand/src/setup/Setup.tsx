@@ -5,7 +5,7 @@ import { Label } from "@buildkitgg/shadcn/label"
 import { Separator } from "@buildkitgg/shadcn/separator"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
 import { Textarea } from "@buildkitgg/shadcn/textarea"
-import { Check, Asterisk, Sparkles, Type, NotebookText, Users, RefreshCw } from "lucide-react"
+import { Check, Asterisk, Sparkles, Type, NotebookText, Users, RefreshCw, Globe } from "lucide-react"
 import { useState } from "react"
 import { readLogo, importBrand } from "../adapters/brand"
 import { upload, type Asset } from "../adapters/upload"
@@ -254,23 +254,30 @@ export function Setup() {
               </div>
               <div className="grid gap-3">
                 <div className="grid grid-cols-[1fr_auto] items-end gap-3.5">
-                  <Input
-                    aria-label="Website"
-                    disabled={busy}
-                    value={site}
-                    onChange={(event) => {
-                      set(event.target.value)
+                  <div className="relative">
+                    <Input
+                      className="pr-10"
+                      aria-label="Website"
+                      disabled={busy}
+                      value={site}
+                      onChange={(event) => {
+                        set(event.target.value)
 
-                      if (review?.voice === voice) {
-                        write(workspace.voice)
-                      }
+                        if (review?.voice === voice) {
+                          write(workspace.voice)
+                        }
 
-                      setReview(undefined)
-                      setLogo(undefined)
-                    }}
-                  />
+                        setReview(undefined)
+                        setLogo(undefined)
+                      }}
+                    />
+                    <Globe
+                      aria-hidden
+                      className="pointer-events-none absolute size-4 top-1/2 right-3 -translate-y-1/2 text-muted-foreground"
+                    />
+                  </div>
                   <Button
-                    className="w-[156px] h-10 text-[13px]"
+                    className="w-[156px] h-[42px] text-[13px]"
                     variant="outline"
                     disabled={busy || !site.trim() || account.demo}
                     onClick={importSite}

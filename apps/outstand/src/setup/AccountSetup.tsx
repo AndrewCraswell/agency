@@ -64,7 +64,12 @@ export function AccountSetup() {
         })}
       </div>
       {(expanded || platforms.length < available.length) && (
-        <Button variant="outline" className="self-start w-59 text-[13px]" onClick={() => toggle(!expanded)}>
+        <Button
+          aria-expanded={expanded}
+          variant="outline"
+          className="self-start w-59 text-[13px]"
+          onClick={() => toggle(!expanded)}
+        >
           <Plus />
           {expanded ? "Show fewer platforms" : "Show more platforms"}
         </Button>
@@ -83,8 +88,9 @@ export function AccountSetup() {
         )}
       </div>
       <Progress
-        value={(chosen.length / available.length) * 100}
-        className="-mt-2 mb-4"
+        value={Math.round((chosen.length / available.length) * 100)}
+        aria-valuetext={chosen.length + " of " + available.length + " platforms selected"}
+        className="-mt-2.5 mb-4"
         aria-label="Selected platforms"
       />
 

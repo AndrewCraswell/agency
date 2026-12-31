@@ -6,7 +6,6 @@ import {
   CommandItem,
   CommandGroup,
   CommandEmpty,
-  CommandSeparator,
   CommandShortcut
 } from "@buildkitgg/shadcn/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@buildkitgg/shadcn/popover"
@@ -118,7 +117,7 @@ export function WorkspaceSwitcher({
                     )}
                   </CommandItem>
                 </CommandGroup>
-                <CommandSeparator />
+                <div aria-hidden className="h-px bg-border" />
               </>
             )}
             <CommandGroup>

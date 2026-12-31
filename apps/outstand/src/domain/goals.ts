@@ -69,8 +69,10 @@ export function weeklyPlan(workspaces: Workspace[], posts: Post[], start: Date, 
     statusCounts.set(post.status, (statusCounts.get(post.status) ?? 0) + 1)
   }
 
+  const byWorkspace = groupPosts(week, (post) => post.workspaceId)
+
   const rows = progress.goals.map(({ workspace, goals }) => {
-    const workspacePosts = week.filter((post) => post.workspaceId === workspace.id)
+    const workspacePosts = byWorkspace.get(workspace.id) ?? []
     let openSlots = goals[0].remaining
 
     const slots = days.map((day, index) => {

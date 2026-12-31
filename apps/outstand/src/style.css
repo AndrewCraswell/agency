@@ -20,7 +20,7 @@
     --popover-foreground: var(--foreground);
     --primary: #0b7965;
     --muted: #f5f5f5;
-    --muted-foreground: #707070;
+    --muted-foreground: #606968;
     --border: #e5e5e5;
     --input: var(--border);
     --secondary: #e6f4f0;
@@ -154,6 +154,21 @@
     }
   }
 }
+
+/* Inactive tabs must stay legible on both the rail and the page. */
+[data-slot="tabs-trigger"][aria-selected="false"]:not(:hover) {
+  color: var(--muted-foreground);
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  [role="tab"][aria-selected="true"] {
+    border-bottom: 2px solid Highlight;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -198,6 +213,9 @@
 [data-slot="dialog-overlay"] {
   background-color: #1028215e;
   backdrop-filter: none;
+}
+[data-slot="dialog-overlay"]:has(~ [data-slot="dialog-content"] [data-review-feedback]) {
+  background-color: #10282176;
 }
 [data-slot="sheet-overlay"] {
   background-color: #1028214d;

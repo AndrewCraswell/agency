@@ -5,6 +5,7 @@ import { readJson } from "../src/adapters/httpClient.ts"
 import { organizationTransport } from "../src/adapters/organizationTransport.ts"
 import { OrganizationSession } from "../src/application/organizationSession.ts"
 import { resourceChanges } from "../src/application/resourceChanges.ts"
+import { changedRows, restoreRows } from "../src/application/workspaceRefresh.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { emptyOrganization } from "../src/domain/model.ts"
 import { createPost, newWorkspace } from "../src/domain/posts.ts"
@@ -48,6 +49,42 @@ await test("a single edit in 5,000 posts preserves unrelated records and produce
   session.setPreference("region", "West")
   await session.flush()
   assert.equal(writes.length, 2)
+})
+
+await test("refreshing 5,000 posts only transfers changed rows and restores exact order after deletion", (t) => {
+  const original = emptyOrganization("Local")
+  original.posts = Array.from({ length: 5000 }, (_, i) => createPost("Text", "local", "Update " + i, "A".repeat(500)))
+  const first = createPost("Text", "local", "New post", "New")
+  const last = { ...original.posts[4999], body: "Edited" }
+  const current = { ...original, posts: [first, ...original.posts.slice(1, 4999), last] }
+  const updates = [first, last, original.posts[0]].map(({ id }) => ({ kind: "posts", id }))
+  const delta = changedRows(current, 3, updates)
+  assert.deepEqual(delta.document.posts, [first, last])
+  const restored = restoreRows(original, delta.document, delta.order)
+  assert.deepEqual(restored, current)
+  assert.equal(restored.posts[10], original.posts[10])
+  assert.equal(restored.media, original.media)
+  const bytes = Buffer.byteLength(JSON.stringify(delta))
+  const full = Buffer.byteLength(JSON.stringify(current))
+  t.diagnostic("Refresh bytes " + bytes + " of " + full)
+  assert.ok(bytes < full / 10)
+  assert.throws(() => restoreRows(original, { ...delta.document, posts: [] }, delta.order), /Reload/)
+})
+
+await test("the server only sends partial records for an exact agency and revision match", async () => {
+  const { call, root, workspaceId } = await agency()
+  const append = [createPost("Text", workspaceId, "News", "First")]
+  await call(root + "/posts", "PATCH", { append }, { "If-Match": '"1"' })
+  const { data, tag } = await call("organization")
+  await call(root + "/preferences", "PATCH", { example: "Updated" }, { "If-Match": '"' + data.revision + '"' })
+  const headers = { "If-None-Match": tag, "X-Outstand-Base": String(data.revision) }
+  const next = await call("organization", "GET", undefined, headers)
+  assert.deepEqual(next.data.order, { revision: data.revision })
+  assert.deepEqual(next.data.document.posts, [])
+  const full = await call("organization", "GET", undefined, { ...headers, "X-Outstand-Base": "1" })
+  assert.equal(full.data.order, undefined)
+  assert.equal(full.data.document.posts.length, 1)
+  assert.deepEqual(restoreRows(data.document, next.data.document, next.data.order), full.data.document)
 })
 
 await test("typed API failures preserve server explanations without exposing a non-JSON proxy error", async () => {

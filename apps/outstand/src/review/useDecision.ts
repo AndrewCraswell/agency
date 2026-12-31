@@ -4,7 +4,7 @@ import { useOrganization } from "../context"
 import type { Post } from "../domain/model"
 
 type Decision =
-  | { action: "comment"; text: string }
+  | { action: "comment"; text: string; channels: string[] }
   | { action: "changes"; text: string; channels: string[] }
   | { action: "approve"; channels: string[] }
   | { action: "approve"; batch: { post: string; channels: string[] }[] }

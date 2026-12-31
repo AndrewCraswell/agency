@@ -1,4 +1,3 @@
-import { AlertRegion, createAlertManager } from "@buildkitgg/shadcn-alerts-manager"
 import { createModalManager, ModalRenderer } from "@buildkitgg/shadcn-modals-manager"
 import { Toaster } from "@buildkitgg/shadcn/toast"
 import { FileQuestion } from "lucide-react"
@@ -11,12 +10,12 @@ import { busiestSlot, monday, createPost } from "./domain/posts"
 import { catalog } from "./layout"
 import { canOpen } from "./organization/access"
 import { OrganizationAccess } from "./organization/OrganizationAccess"
-import { download } from "./print"
 import { ClientReview } from "./review/ClientReview"
 import { isOverlay, PageOverlay } from "./shell/PageOverlay"
 import { Picker } from "./shell/Picker"
 import { defaultDraft } from "./shell/postNavigation"
 import { recordKind, type Navigate } from "./shell/recordLocation"
+import { SaveRecovery } from "./shell/SaveRecovery"
 import { themeStore } from "./shell/theme"
 import { useDraftEditor } from "./shell/useDraftEditor"
 import { useOrganizationSession } from "./shell/useOrganizationSession"
@@ -50,10 +49,7 @@ function OpenOrganization({
   requested: string
   store: ReturnType<typeof useOrganizationSession>
 }) {
-  const { status } = store
-
-  const [modals] = useState(() => createModalManager()),
-    [alerts] = useState(() => createAlertManager())
+  const [modals] = useState(() => createModalManager())
 
   const [now, setNow] = useState(() => new Date())
 
@@ -234,22 +230,6 @@ function OpenOrganization({
 
     return () => window.removeEventListener("keydown", keyboard)
   }, [panel, title, setPanel, store.account.session, store.load, workspace])
-  useEffect(() => {
-    if (status === "Saving…" || status === "Saved" || recovery) {
-      return
-    }
-
-    const handle = alerts.error({
-      title: status,
-      dismissible: false,
-      action: {
-        label: "Download organization data",
-        onClick: () => download("outstand.json", JSON.stringify(store.data, null, 2))
-      }
-    })
-
-    return () => handle.dismiss()
-  }, [alerts, status, store.data, recovery])
 
   function accessPage() {
     if (id === "join" || id === "organizations") {
@@ -346,7 +326,7 @@ function OpenOrganization({
       {!page && picker && <Picker key={picker} panel={picker} close={close} />}
       <Toaster />
       <ModalRenderer manager={modals} />
-      <AlertRegion manager={alerts} className="fixed top-3 right-3 max-w-sm z-50" />
+      {(!recovery || store.expired) && store.status !== "Saving…" && store.status !== "Saved" && <SaveRecovery />}
     </State.Provider>
   )
 }

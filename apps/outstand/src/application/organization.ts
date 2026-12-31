@@ -51,10 +51,11 @@ export class OrganizationService {
     }
 
     const accounts = await this.resources.accounts(actor.workspaceId)
+    const visible = new Set(view.workspaces.map((workspace) => workspace.id))
 
     return {
       ...view,
-      accounts: accounts.filter((item) => view.workspaces.some((workspace) => workspace.id === item.workspaceId))
+      accounts: accounts.filter((item) => visible.has(item.workspaceId))
     }
   }
 

@@ -6,6 +6,7 @@ import { SetupRequest } from "../connections/RequestDraft"
 import { useOrganization } from "../context"
 import { isVideoSource } from "../domain/media"
 import { createPost } from "../domain/posts"
+import { contrast } from "../library/contrast"
 import { dollars, monthlyPrice } from "../settings/billingPreview"
 import { Face } from "../ui/Face"
 
@@ -173,7 +174,7 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
             )}
           </div>
           {identity ? (
-            <section className="grid gap-5 pt-[15px]">
+            <section className="grid gap-5 pt-[15px] min-w-0">
               <h3 className="text-[11px] font-bold tracking-widest">LOGOS</h3>
               <div className="grid grid-cols-3 gap-3.5">
                 {[true, false].map((dark) => (
@@ -181,11 +182,13 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
                     key={String(dark)}
                     style={{
                       backgroundColor: dark ? colors?.[0] || "#38241a" : "#fff",
-                      color: dark ? "#fff" : "#38241a"
+                      color: dark ? contrast(colors?.[0] || "#38241a") : "#38241a"
                     }}
                     className="h-[86px] rounded-lg grid place-items-center border border-black/10 px-2 text-center font-serif font-normal text-[23px] wrap-anywhere"
                   >
-                    <span className="line-clamp-2">{heading}</span>
+                    <span className={heading.length > 13 ? "line-clamp-2 text-[18px] leading-tight" : "line-clamp-2"}>
+                      {heading}
+                    </span>
                   </div>
                 ))}
                 <div className="h-[86px] rounded-lg grid place-items-center bg-[#dfc0a1] [&>span]:bg-transparent [&>span]:text-current [&_svg]:size-9">
@@ -217,7 +220,7 @@ export function SetupPreview({ name, organizationName, step, voice, editIdentity
                 {example?.[0] || voice || "Describe your brand’s voice."}
               </p>
               {!!example?.length && <p className="text-base line-clamp-2">{example.slice(1).join(" ")}</p>}
-              <div className="flex items-center justify-between mt-4 gap-3">
+              <div className="flex flex-wrap items-center justify-between mt-4 gap-3">
                 <span className="font-medium text-[13px]">
                   Newsreader <span className="mx-2">/</span> Inter
                 </span>

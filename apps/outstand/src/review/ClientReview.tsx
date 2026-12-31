@@ -1,7 +1,7 @@
 import { Button } from "@buildkitgg/shadcn/button"
 import { Tabs, TabsList, TabsTrigger } from "@buildkitgg/shadcn/tabs"
 import { History } from "lucide-react"
-import { useState } from "react"
+import { lazy, useState } from "react"
 import { workspaceQueue } from "../application/reviewQueue"
 import { useOrganization } from "../context"
 import { isGuest, exitGuest } from "../guest/session"
@@ -10,9 +10,10 @@ import { AccountMenu } from "../shell/AccountMenu"
 import { Face } from "../ui/Face"
 import { ClientCalendar } from "./ClientCalendar"
 import { ClientDecisions } from "./ClientDecisions"
-import { ClientResults } from "./ClientResults"
 import { reviewMoment } from "./reviewState"
 import { ReviewWorkspace } from "./ReviewWorkspace"
+
+const ClientResults = lazy(async () => ({ default: (await import("./ClientResults")).ClientResults }))
 
 export function ClientReview() {
   const { id, draft, workspace, nameOf, queries, data, go, account } = useOrganization()

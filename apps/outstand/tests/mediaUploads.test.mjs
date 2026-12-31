@@ -125,6 +125,12 @@ await test("library cancels a transfer, retries a server outage, resizes a large
       return
     }
 
+    if (attempt === 3) {
+      await route.fulfill({ status: 401 })
+
+      return
+    }
+
     await route.continue()
   })
 
@@ -137,11 +143,14 @@ await test("library cancels a transfer, retries a server outage, resizes a large
   await button(page, "Retry").press("Enter")
   await page.getByText("Couldn’t upload the file. Try again.").waitFor()
   await capture(page, "10.04-retry")
+  await button(page, "Retry").press("Enter")
+  await page.getByText("Your session expired. Open another tab to sign in, then retry the upload.").waitFor()
+  await capture(page, "10.04-expired")
   await button(page, "Retry").click()
   const card = button(page, "View Garden.jpg")
   await card.waitFor()
   await page.getByText("Saved to media library", { exact: true }).first().waitFor()
-  assert.equal(attempt, 3)
+  assert.equal(attempt, 4)
   const src = await card.locator("img").getAttribute("src")
   const stored = await page.request.get(src)
   assert.equal(stored.status(), 200)
@@ -157,7 +166,7 @@ await test("library cancels a transfer, retries a server outage, resizes a large
   await page.getByText("Choose a JPG, PNG, WebP, MP4 or WebM file.").waitFor()
   assert.equal(await button(page, "Retry").count(), 0)
   await button(page, "Dismiss upload").click()
-  assert.equal(attempt, 4)
+  assert.equal(attempt, 5)
 })
 
 await test("the import dialog and composer upload to the library without overwriting an in-progress caption", async (t) => {

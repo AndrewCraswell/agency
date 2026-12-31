@@ -101,6 +101,8 @@ await test("the session coalesces edits, preserves newer work and blocks stale w
   assert.equal(session.snapshot().data.name, "Fourth")
   assert.equal(saved.length, 2)
   assert.equal(session.snapshot().conflicted, true)
+  assert.equal(await session.retrySave(), false)
+  assert.equal(saved.length, 2)
   assert.equal(await session.reload(), false)
   assert.equal(session.snapshot().data.name, "Fourth")
 
@@ -115,6 +117,34 @@ await test("the session coalesces edits, preserves newer work and blocks stale w
   })
   assert.equal(await session.flush(), true)
   assert.equal(saved[2].since, 7)
+})
+
+await test("repeated retries after a timeout share one write and retain the original revision", async () => {
+  const initial = sample()
+  const attempts = []
+
+  const session = new OrganizationSession({
+    open: async () => initial,
+    async commit(_, batch) {
+      attempts.push(batch)
+
+      if (attempts.length === 1) {
+        throw new DOMException("Timed out", "TimeoutError")
+      }
+
+      return { alerts: [], audit: [], revision: batch.since + 1 }
+    }
+  })
+
+  await session.open(new AbortController().signal)
+  session.setPreference("region", "West")
+  assert.equal(await session.flush(), false)
+  assert.match(session.snapshot().status, /Check your connection/)
+  assert.deepEqual(await Promise.all([session.retrySave(), session.retrySave()]), [true, true])
+  assert.equal(attempts.length, 2)
+  assert.deepEqual(attempts[1], attempts[0])
+  assert.equal(session.snapshot().data.preferences.region, "West")
+  assert.equal(session.snapshot().status, "Saved")
 })
 
 await test("a reviewer and a guest use the same decision handler without HTTP or a database", async () => {
@@ -163,10 +193,10 @@ await test("a reviewer and a guest use the same decision handler without HTTP or
   assert.equal(writes[1].session, "guest")
   assert.equal(writes[1].after.posts[0].approvals[0].at, "2026-06-01T00:00:00.000Z")
   const guest = writes[1].after.posts[0].approvals[0]
-  assert.equal(guest.captions, undefined)
+  assert.equal(guest.versions, undefined)
   assert.equal(guest.member, undefined)
   assert.deepEqual(writes[0].after.posts[0].approvals, [
-    { ...guest, member: "reviewer", captions: { LinkedIn: "New hours" } }
+    { ...guest, member: "reviewer", versions: { LinkedIn: { caption: "New hours", firstComment: "", media: [] } } }
   ])
   assert.deepEqual(draft.clientReview, ["LinkedIn"])
 })

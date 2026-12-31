@@ -508,7 +508,7 @@ export function PlannerGrid({
                                     {compact ? name.split(" ")[0] : name}
                                   </span>
                                   {compact && (
-                                    <span className="ml-auto">
+                                    <span className="ml-auto shrink-0">
                                       <PostMarker status={p.status} subtle />
                                     </span>
                                   )}
@@ -784,12 +784,18 @@ function calendarCardStyle(post: Post, fill: boolean, compact: boolean) {
 
   const base = " shadow-none data-popup-open:ring-1 data-popup-open:ring-primary "
 
-  if (post.format === "Article" && !post.asset) {
-    return base + "bg-orange-50/50 dark:bg-amber-950/40 border-orange-200/70 text-amber-950 dark:text-amber-100"
+  if (compact) {
+    const selected = base + "data-popup-open:bg-secondary "
+
+    if (post.format === "Article") {
+      return selected + "bg-orange-50/60 dark:bg-amber-950/40"
+    }
+
+    return selected + (post.video || post.format === "Text" ? "bg-secondary/45" : "")
   }
 
-  if (compact && post.format === "Text") {
-    return base + "bg-primary/5"
+  if (post.format === "Article" && !post.asset) {
+    return base + "bg-orange-50/50 dark:bg-amber-950/40 border-orange-200/70 text-amber-950 dark:text-amber-100"
   }
 
   return base

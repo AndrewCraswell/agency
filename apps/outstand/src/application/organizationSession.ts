@@ -28,7 +28,7 @@ export type Operation =
   | { kind: "reports" }
 
 export interface OrganizationTransport {
-  open(signal: AbortSignal, previous?: Account): Promise<Opened | undefined>
+  open(signal: AbortSignal, previous?: Account, cached?: Snapshot): Promise<Opened | undefined>
   commit(account: Account, batch: { since: number; changes: Change[] }): Promise<z.infer<typeof revisionResponse>>
   execute(account: Account, revision: number, operation: Operation): Promise<Snapshot>
 }
@@ -40,6 +40,13 @@ type State = {
   load: "pending" | "ready" | "failed"
   status: string
   conflicted: boolean
+  expired: boolean
+}
+
+export class SignInRequired extends Error {
+  constructor() {
+    super("Your session expired. Sign in again to save your edits.")
+  }
 }
 
 export class StaleOrganization extends Error {
@@ -56,6 +63,7 @@ export class OrganizationSession {
     version: 0,
     load: "pending",
     conflicted: false,
+    expired: false,
     status: "Saved"
   }
   private base = this.state.data
@@ -131,7 +139,12 @@ export class OrganizationSession {
   }
 
   private async loadLatest(signal: AbortSignal, before: State, onlyNewer: boolean) {
-    const latest = await this.transport.open(signal, onlyNewer ? before.account : undefined)
+    const latest = await this.transport.open(
+      signal,
+      onlyNewer ? before.account : undefined,
+      onlyNewer ? { revision: before.version, document: this.base } : undefined
+    )
+
     const session = before.account.session
 
     if (
@@ -156,7 +169,7 @@ export class OrganizationSession {
     const { document, revision, ...account } = latest
     this.base = document
     this.queue = Promise.resolve(true)
-    this.update({ data: document, version: revision, account, conflicted: false, status: "Saved" })
+    this.update({ data: document, version: revision, account, conflicted: false, expired: false, status: "Saved" })
 
     return true
   }
@@ -170,6 +183,20 @@ export class OrganizationSession {
         return ok
       }
     }
+  }
+
+  retrySave = async () => {
+    const { status, conflicted, data } = this.state
+
+    if (conflicted) {
+      return false
+    }
+
+    if (status !== "Saving…" && status !== "Saved") {
+      this.queueChange(data)
+    }
+
+    return this.flush()
   }
 
   change = <Result>(edit: (document: Organization) => Result, event?: string) => {
@@ -225,8 +252,11 @@ export class OrganizationSession {
     try {
       return await this.persist(next, pending)
     } catch (error) {
+      const offline = error instanceof TypeError || (error instanceof Error && error.name === "TimeoutError")
+      const message = error instanceof Error ? error.message : "Save failed"
       this.update({
-        status: error instanceof Error ? error.message : "Save failed",
+        status: offline ? "Couldn’t confirm your save. Check your connection and try again." : message,
+        expired: error instanceof SignInRequired,
         conflicted: this.state.conflicted || error instanceof StaleOrganization
       })
 
@@ -267,6 +297,7 @@ export class OrganizationSession {
     if (pending === this.generation) {
       this.update({
         version: saved.revision,
+        expired: false,
         data: { ...this.base, accounts: this.state.data.accounts },
         status: "Saved"
       })
