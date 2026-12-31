@@ -320,14 +320,16 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
   what is left, and the run's name opens its branch, browser, and other facts.
 - **Every screenshot that changed gets a decision of its own.** A story that changed in two modes needs two, because a change
   can be right in one mode and wrong in the other. A mode that looks the same needs none, unless it has a new accessibility
-  issue. Then ignoring that issue, with a reason, is the decision. A story is done once all its screenshots are, and it
+  issue. Then ignoring the last new issue, with a reason, is the decision. Choose Undo to reopen the screenshot
+  and leave other decisions in place. A story is done once all its screenshots are, and it
   counts as rejected when one of them is.
 - **A review can load in parts.** The server sends the counts of a run, up to 200 lines of its list, what a search finds, or
   a single story. It reads the short lines for that, and the results of only the stories that it shows. A group of the list
   is `attention`, `change`, `flaky`, `known`, or `done`, and `storyGroups.ts` has the rules for them. The list knows nothing
   about comments, so a story that only a comment holds up stays in its group. Short reviews fit on one page. Longer ones
   load one story at a time.
-  The list fetches nearby pages as you scroll. Use "Find a change" to search every story. The browser’s own search
+  The list and the drawer of reviewed stories keep a component together for up to 200 stories, including on the last
+  page. They fetch nearby pages as you scroll. Use "Find a change" to search every story. The browser’s own search
   only sees the pages on screen and the ones close by. Approved and rejected stories follow the order of the list.
   Library and Accessibility also request pages. Sorting and filtering apply before the server selects a page.
   In a paged Library, screen readers announce the page number with each group so you can tell repeated groups apart.

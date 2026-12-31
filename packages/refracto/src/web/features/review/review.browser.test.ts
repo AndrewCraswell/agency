@@ -19,7 +19,8 @@ import {
   withChange,
   withClosedPullRequest,
   withKnownFailure,
-  withLongTestError
+  withLongTestError,
+  withLongReview
 } from "../../testing/sources.ts"
 
 const openApp = prepareApp()
@@ -564,6 +565,33 @@ describe("reviewing a run", () => {
 
     await expect.poll(progressOf(page)).toBe("1 of 5 reviewed")
     await expect.poll(pathOf(page)).not.toBe("/runs/1041/menu--focus")
+  })
+
+  it("reaches the last story of a large component and the last page of approved stories", async () => {
+    const { page } = await openApp("/runs/1041/menu--1", { source: withLongReview(createDemoSource()) })
+    const list = page.getByRole("list", { name: "Changes" })
+    await list.getByRole("button", { name: "Show 99 more" }).click()
+    await list.getByRole("link", { name: "Item 100" }).click()
+    await expect.poll(pathOf(page)).toBe("/runs/1041/menu--100")
+
+    await page.getByRole("button", { name: "101 approved" }).click()
+    const drawer = page.getByRole("dialog")
+    await expect.poll(isShown(drawer.getByRole("button", { name: "Toolbar 1" }))).toBe(true)
+  })
+
+  it("reopens an issues-only screenshot after Undo in a paged review", async () => {
+    const { page } = await openApp("/runs/1041/menu--focus", { source: withLongReview(createDemoSource()) })
+    await page.getByRole("button", { name: "Ignore", exact: true }).click()
+    await page.getByRole("combobox", { name: "Reason" }).click()
+    await page.getByRole("option", { name: "Fix is planned" }).click()
+    await page.getByRole("button", { name: "Ignore issue" }).click()
+    await expect.poll(progressOf(page)).toBe("102 of 202 reviewed")
+    await expect.poll(pathOf(page)).toBe("/runs/1041/menu--1")
+
+    await page.getByRole("button", { name: "Undo", exact: true }).click()
+    await expect.poll(progressOf(page)).toBe("101 of 202 reviewed")
+    await expect.poll(pathOf(page)).toBe("/runs/1041/menu--focus")
+    await expect.poll(isShown(page.getByRole("button", { name: "Ignore", exact: true }))).toBe(true)
   })
 
   it("keeps the decisions and says why the review can’t be sent", async () => {

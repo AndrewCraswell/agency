@@ -325,6 +325,44 @@ export function decide(change: Change, verdictOf: (shot: Shot) => Verdict): Chan
   }
 }
 
+/** One large component still waiting, another approved, and a final component on its own page. */
+export const withLongReview: SourceChange = (demo) => ({
+  async loadRun(id) {
+    const run = await demo.loadRun(id)
+    const menu = run?.changes.find((change) => change.id === "menu--focus")
+
+    if (!run || !menu) {
+      return run
+    }
+
+    const issue = (await demo.loadRun("1042"))!.changes.find((change) => change.id === "button--form")!.issues[0]!
+
+    const pending = Array.from({ length: 100 }, (_, index) => ({
+      ...menu,
+      id: `menu--${index + 1}`,
+      subtitle: `Item ${index + 1}`
+    }))
+
+    const approved = pending.map((story) =>
+      decide({ ...story, id: `saved-${story.id}`, title: "Saved menu" }, () => "approved")
+    )
+
+    const last = decide({ ...menu, id: "toolbar--focus", title: "Toolbar" }, () => "approved")
+
+    const blocked = {
+      ...menu,
+      issues: [issue],
+      shots: menu.shots.map((shot) => ({ ...shot, isChanged: false, toDecide: "issues" as const }))
+    }
+
+    return {
+      ...run,
+      changes: [blocked, ...pending, ...approved, last],
+      counts: { changed: 202, open: 101, approved: 101, rejected: 0 }
+    }
+  }
+})
+
 /** This person approved the run already, and others didn't. */
 export const withApproval: SourceChange = (demo) => ({
   async loadRun(id) {

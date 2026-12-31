@@ -15,6 +15,8 @@ export interface Draft extends Decisions {
         before: RunSummary["counts"]
         after: RunSummary["counts"]
         readyBefore: number
+        /** Modes approved by ignoring their last issue, for submission after the story leaves the page. */
+        issueApprovals?: readonly string[]
         row: RowDecision
         size: number
       }

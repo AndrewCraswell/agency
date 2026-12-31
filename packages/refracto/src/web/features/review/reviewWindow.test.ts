@@ -1,5 +1,6 @@
 import { it, expect } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import type { Change } from "../../../review/model.ts"
 import { EMPTY_DRAFT } from "../../shared/state/drafts.ts"
 import { sampleChange } from "../../testing/samples.ts"
 import { approveWindow, recordEdits, totals, visibleDraft, submissionFor, listEdits } from "./reviewWindow.ts"
@@ -53,4 +54,42 @@ it("names pictures made ready by ignoring the last new issue in this review", ()
   const next = recordEdits({ ...EMPTY_DRAFT, acceptedIssues: { [change.id]: reasons } }, [change])
   const sent = submissionFor(approveWindow(next, "seen"), [])
   expect(Object.values(sent.verdicts[change.id] ?? {})).toContain("approved")
+})
+
+it("withdraws only the approvals that depended on an undone reason, even off the current page", () => {
+  const story = sampleChange("button--form")
+
+  const change: Change = {
+    ...story,
+    shots: ["phone", "tablet", "desktop"].map((id) => ({
+      ...story.shots[0]!,
+      id,
+      isChanged: false,
+      toDecide: "issues",
+      verdict: null
+    })),
+    issues: [
+      { ...story.issues[0]!, id: "name", states: { phone: "new", tablet: "new" } },
+      { ...story.issues[1]!, id: "contrast", states: { phone: "new", desktop: "new" } }
+    ]
+  }
+
+  const ignored = recordEdits(
+    {
+      ...EMPTY_DRAFT,
+      acceptedIssues: { [story.id]: { name: "Known", contrast: "Fix planned" } },
+      verdicts: { [story.id]: { desktop: "rejected" } }
+    },
+    [change]
+  )
+
+  expect(submissionFor(ignored, []).verdicts[story.id]).toEqual({
+    phone: "approved",
+    tablet: "approved",
+    desktop: "rejected"
+  })
+
+  const undone = recordEdits({ ...ignored, acceptedIssues: { [story.id]: { name: "Known" } } }, [change])
+  expect(listEdits(undone).edits?.[story.id]?.waiting).toEqual(["phone"])
+  expect(submissionFor(undone, []).verdicts[story.id]).toEqual({ tablet: "approved", desktop: "rejected" })
 })

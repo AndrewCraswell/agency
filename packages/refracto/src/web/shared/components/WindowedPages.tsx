@@ -22,7 +22,7 @@ export function WindowedPages({ count, pageSize, estimate, render, current, star
   const root = useRef<HTMLDivElement>(null)
   const [space, setSpace] = useState({ top: 0, width: 0 })
   const pages = starts?.length ?? Math.ceil(count / pageSize)
-  const offset = (index: number) => starts?.[index] ?? Math.min(count, index * pageSize)
+  const offset = (index: number) => (starts ? (starts[index] ?? count) : Math.min(count, index * pageSize))
   const size = (index: number) => offset(index + 1) - offset(index)
 
   // Keep the mutable virtualizer in the layout effect. React renders an immutable snapshot of each range.
