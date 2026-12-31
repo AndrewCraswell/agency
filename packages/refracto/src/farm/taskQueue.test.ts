@@ -359,3 +359,13 @@ it("names the task that stops every machine", () => {
 
   expect(problems).toEqual([null, null, "text 0"])
 })
+
+it("never duplicates a slow screenshot on a worker for a different browser", () => {
+  let now = 0
+  const queue = createTaskQueue([{ name: "fox", text: "fox", browser: "firefox" }], {}, () => now)
+  const options = { pages: 1, workers: 2, isAhead: false }
+  queue.take("a", { ...options, browsers: ["firefox"] })
+  now = 5000
+  expect(queue.take("b", { ...options, browsers: ["chromium"] })).toEqual([])
+  expect(queue.take("c", { ...options, browsers: ["firefox"] })).toEqual([{ id: 0, text: "fox" }])
+})

@@ -1,5 +1,6 @@
 import { isEmptyObject, isEqual, omit, pick } from "es-toolkit"
 import type { BaselineChange, BaselineEntry, BaselineManifest } from "../contracts/baselines.ts"
+import { parseKey } from "../contracts/captureMode.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type {
   Author,
@@ -96,7 +97,7 @@ export function findIn(decisions: Decided): FindDecisions {
 
 /** Finds the stories that decisions name. A key starts with the ID of its story. */
 export const storiesIn = (decisions: Decided): ReadonlySet<string> =>
-  isRule(decisions) ? decisions.storyIds : new Set(decisions.map(({ key }) => key.split("/")[0]!))
+  isRule(decisions) ? decisions.storyIds : new Set(decisions.map(({ key }) => parseKey(key).storyId))
 
 const decide = (result: StoryResult, decisions: readonly ReviewDecision[]): StoryResult =>
   decisions

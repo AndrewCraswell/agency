@@ -15,6 +15,17 @@ it("reads large cached stories by key, and refuses an unfamiliar field even in t
 
   const story: SavedStory = {
     image: hashBytes("image"),
+    pending: { status: "new", image: hashBytes("image"), previous: null, unstable: false },
+    earlier: [
+      {
+        origin: "base",
+        image: hashBytes("before"),
+        fingerprint: "previous",
+        content: null,
+        externalAnswers: [],
+        accessibility: { status: "off" }
+      }
+    ],
     fingerprint: "a".repeat(90000),
     externalAnswers: [],
     content: null,

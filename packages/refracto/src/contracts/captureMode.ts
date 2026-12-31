@@ -28,8 +28,14 @@ export type ConfiguredModes = Readonly<Record<string, ConfiguredMode>>
 
 export type CaptureModes = Readonly<Record<string, CaptureMode>>
 
+const MODE_SEPARATOR = "/"
+
+export function captureKey(storyId: string, mode: string): string {
+  return storyId + MODE_SEPARATOR + mode
+}
+
 export function parseKey(key: string) {
-  const [storyId = "", mode = ""] = key.split("/", 2)
+  const [storyId = "", mode = ""] = key.split(MODE_SEPARATOR, 2)
 
   return { storyId, mode }
 }

@@ -5,7 +5,7 @@ import type { Reporter, RunSummary } from "../../contracts/reporter.ts"
 import type { StoryResult, VisualResult } from "../../contracts/runRecord.ts"
 import type { SlicedRun } from "../../contracts/slicedRun.ts"
 import { gatherAll, type Gatherer } from "../../slicedRun.ts"
-import { describeUnchangedSince } from "../../unchangedResults.ts"
+import { commonCommit, describeUnchangedSince } from "../../unchangedResults.ts"
 import { requestGithubProof } from "./proof.ts"
 import { readGithubRun } from "./run.ts"
 
@@ -105,14 +105,17 @@ export async function describeRun(run: SlicedRun, summary: RunSummary): Promise<
     listResults("Failed", ({ isFlaky, outcome }) => outcome.status === "failed" && !outcome.isKnown && !isFlaky)
   ]
 
-  /** The commit that the first result comes from which wasn't captured again. */
   let unchangedSince: string | undefined
 
   await gatherAll(run, [
     ...lists,
     {
       add({ results }) {
-        unchangedSince ??= results.find((result) => result.unchangedSince !== undefined)?.unchangedSince
+        for (const result of results) {
+          if (result.unchangedSince !== undefined) {
+            unchangedSince = commonCommit(unchangedSince, result.unchangedSince)
+          }
+        }
       }
     }
   ])

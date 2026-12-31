@@ -1,5 +1,6 @@
 import type { ComponentLine, FirstComponentLine, LinePicture, StoryLine } from "../../contracts/runLines.ts"
 import type { RunRecord, StoryResult } from "../../contracts/runRecord.ts"
+import { commonCommit } from "../../unchangedResults.ts"
 import { findComponentId } from "../findComponentId.ts"
 import { leadShot } from "../leadShot.ts"
 import type { Picture } from "../model.ts"
@@ -112,7 +113,11 @@ export function gatherNotCapturedComponents() {
       }
 
       const id = findComponentId(first.storyId)
-      since ??= first.unchangedSince ?? null
+
+      for (const mode of story) {
+        since = commonCommit(since, mode.unchangedSince!)
+      }
+
       byId.set(id, { id, name: describeStory(first).component, stories: (byId.get(id)?.stories ?? 0) + 1 })
     },
     /** `since` is the commit of the earlier run. */

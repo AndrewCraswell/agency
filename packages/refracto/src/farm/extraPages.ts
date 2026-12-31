@@ -38,16 +38,9 @@ export function createExtraPages(options: {
   const add = () => change(count * GROWTH)
 
   return {
-    /** What the machine had before it did anything. */
-    idle,
     /** How many pages take part now. */
     count: (): number => count,
-    /** Starts to measure. Call this when the real work starts, with how long a page's first story took in the warm-up. */
-    start(this: void, warmUpMs: number | null = null): void {
-      startMs = warmUpMs
-      measureAgain()
-    },
-    add,
+    start: measureAgain,
     /** Goes on with this many pages at most, because more are too much for the machine. Those that have a story finish it. */
     limitTo: (limit: number) => change(Math.min(count, limit)),
     /** Adds pages if there is room. Call this after each story, with how long it took and how long the run still takes. */

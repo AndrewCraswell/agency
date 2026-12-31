@@ -1,10 +1,11 @@
 import { z } from "zod"
 import { baselineEntrySchema, environmentSchema, failureReasonSchema } from "../adapters/manifests.ts"
+import { captureKey } from "../contracts/captureMode.ts"
 import { TEST_LIMITS } from "../contracts/testRecord.ts"
 import { REQUEST_HEADERS } from "../engine/externalFiles.ts"
 import { MOST_IGNORED_AREAS } from "../engine/ignoredAreas.ts"
 import type { FinishedPart } from "../engine/runParts.ts"
-import type { CaptureFile } from "../engine/storySelection.ts"
+import { EARLIER_CAPTURES, type CaptureFile } from "../engine/storySelection.ts"
 import { modesSchema, viewportSchema } from "./config.ts"
 
 /** The name of an image. It becomes part of a file path. */
@@ -39,8 +40,7 @@ const comparison = z.discriminatedUnion("status", [
   z.object({ status: z.literal("unavailable") })
 ])
 
-const visual = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("unchanged"), image, unstable: z.boolean() }),
+const pending = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("changed"),
     image,
@@ -55,6 +55,11 @@ const visual = z.discriminatedUnion("status", [
     previous: z.object({ environment, image, ignored: ignored.optional(), comparison }).nullable(),
     unstable: z.boolean().optional()
   })
+])
+
+const visual = z.discriminatedUnion("status", [
+  pending,
+  z.object({ status: z.literal("unchanged"), image, unstable: z.boolean() })
 ])
 
 const violation = z.object({
@@ -175,7 +180,7 @@ const result = z
     heldApprovals: approval,
     ignoreReasons: approval
   })
-  .refine(({ key, storyId, mode }) => key === `${storyId}/${mode}`, "The key belongs to another story.")
+  .refine(({ key, storyId, mode }) => key === captureKey(storyId, mode), "The key belongs to another story.")
 
 const externalAnswer = z.object({
   url: z.url({ protocol: /^https?$/ }),
@@ -186,17 +191,23 @@ const externalAnswer = z.object({
 export const savedFileEntry = z.tuple([z.string(), z.string().nullable()])
 export const savedAnswerEntry = z.tuple([z.string(), externalAnswer])
 
+const version = z.object({
+  origin: z.string().optional(),
+  approvedIgnored: ignored.optional(),
+  test: test.optional(),
+  pending: pending.optional(),
+  fingerprint: z.string(),
+  image,
+  externalAnswers: z.array(z.string()),
+  content: box.nullable(),
+  viewport: viewportSchema.optional(),
+  ignored: ignored.optional(),
+  accessibility: finishedCheck
+})
+
 export const savedStoryEntry = z.tuple([
   z.string(),
-  z.object({
-    fingerprint: z.string(),
-    image,
-    externalAnswers: z.array(z.string()),
-    content: box.nullable(),
-    viewport: viewportSchema.optional(),
-    ignored: ignored.optional(),
-    accessibility: finishedCheck
-  })
+  version.extend({ earlier: z.array(version).max(EARLIER_CAPTURES).optional() })
 ])
 
 /** Checks what a run left for later ones. */

@@ -5,8 +5,7 @@ import { createCoordinator, MACHINE_SIGN_MS, type Arrival, type LastRun, type Ta
 import { createExtraPages } from "../farm/extraPages.ts"
 import { connectToRun } from "../farm/machineLink.ts"
 import type { Room } from "../farm/room.ts"
-import type { NamedTask, PageBefore, Task } from "../farm/taskQueue.ts"
-import { createWarmUp } from "../farm/warmUp.ts"
+import type { NamedTask, Task } from "../farm/taskQueue.ts"
 import type { startFakeClock } from "./fakeClock.ts"
 
 /** What a project is like for a farm. Times are those of a machine of the usual speed with nothing else to do. */
@@ -23,8 +22,6 @@ export interface ProjectKind {
   load: number
   /** How much memory a page needs, in GB. */
   memory?: number
-  /** Which share of the code is new in each build. A warm-up doesn't help with that. */
-  newCode?: number
   /** Which share of the stories a later run captures. */
   changed?: number
   /** How many times as many stories each run has as the one before. */
@@ -75,7 +72,7 @@ const STEP_MS = 400
 
 /**
  * Runs a made-up project on a made-up farm, several times in a row. Everything that decides something is real: the coordinator,
- * a machine's connection to it, its warm-up, and when it adds pages. Only the time that things take is made up, so a minute
+ * a machine's connection to it, and when it adds pages. Only the time that things take is made up, so a minute
  * on 100 machines takes a second.
  */
 export async function simulateRuns(
@@ -129,9 +126,9 @@ async function simulateRun(
   let machineMs = 0
   let finished: LastRun | null = null
   let finishedAt = 0
-  let preparedAt = Infinity
-  const building = Promise.withResolvers<void>()
   const cloud = { load: 0 }
+
+  let ready = false
 
   const coordinator = createCoordinator({
     plan: { machines: 200, targetMs: kind.targetMs ?? 30_000, isPartial },
@@ -159,13 +156,15 @@ async function simulateRun(
       random,
       isNew,
       isStopped: () => !alive.has(machine),
-      isPrepared: () => Date.now() >= preparedAt,
-      building: building.promise,
       onCaptured: (id) => captured.add(id),
       async send(path, request) {
         await sleep(MESSAGE_MS)
         const response = await coordinator.answerMachine(machine, new Request(`http://farm${path}`, request))
         await sleep(MESSAGE_MS)
+
+        if (path === "/run/ready") {
+          ready = true
+        }
 
         return response
       },
@@ -184,12 +183,13 @@ async function simulateRun(
   setTimeout(() => undefined, BUILD_MS)
   await clock.runUntil(() => Date.now() >= builtAt)
   // Compressing takes real time, so the made-up time stands still meanwhile.
-  preparedAt = Date.now()
+  const preparedAt = Date.now()
   await put(
     "/preparation",
     JSON.stringify({ files: "a", later: "source maps", settings: "{}", spentMs } satisfies Arrival)
   )
-  building.resolve()
+  // Like the client, learn the renderer from a live machine before choosing the tasks.
+  await clock.runUntil(() => ready)
   const tasks = stories.map(({ name, ms }): NamedTask => ({ name, text: String(ms), isNew }))
   await put("/tasks", await compressText(JSON.stringify({ from: 0, tasks, isLast: true } satisfies TaskBatch)))
   await clock.runUntil(() => coordinator.isOver())
@@ -210,14 +210,12 @@ async function simulateMachine(options: {
   random: Random
   isNew: boolean
   isStopped(this: void): boolean
-  isPrepared(this: void): boolean
-  building: Promise<void>
   send(this: void, path: string, request?: RequestInit): Promise<Response>
   onCaptured(this: void, id: number): void
   stop(this: void, reason: string): void
 }): Promise<void> {
-  const { building, cloud, isNew, isPrepared, isStopped, kind, onCaptured, random, send, stop } = options
-  const { busyMachines = Infinity, load, memory = 0.4, newCode = 0.1, startMs } = kind
+  const { cloud, isNew, isStopped, kind, onCaptured, random, send, stop } = options
+  const { busyMachines = Infinity, load, memory = 0.4, startMs } = kind
   const slowness = random.spread(kind.machineSpread ?? 0.18)
   const address = `http://machine-${connections.size}`
   connections.set(address, send)
@@ -261,11 +259,11 @@ async function simulateMachine(options: {
   }
 
   /** Keeps a page busy. It takes longer while the others are busy too. */
-  async function work(page: number, ms: number, isOver = () => false): Promise<void> {
+  async function work(page: number, ms: number): Promise<void> {
     changeBusy(1)
     opened.add(page)
 
-    for (let left = ms * slowness; left > 0 && !isOver() && !isStopped(); left -= STEP_MS) {
+    for (let left = ms * slowness; left > 0 && !isStopped(); left -= STEP_MS) {
       await sleep(
         Math.min(left, STEP_MS) * Math.max(1, (busy * load) / FULL_LOAD) * Math.max(1, cloud.load / busyMachines)
       )
@@ -282,57 +280,13 @@ async function simulateMachine(options: {
   const plan = (await run.readPlan())!
   pages.limitTo(plan.pages ?? MOST_PAGES)
   await run.sayReady("{}")
-  const warmedUp = new Set<number>()
-  let warmUp: { coldMs: number | null } | null = null
-
-  if (plan.last && !isPrepared()) {
-    const stories = createWarmUp({
-      stories: Array.from({ length: 32 }, () => kind.storyMs),
-      sure: pages.count(),
-      idle: pages.idle,
-      runMs: plan.runMs,
-      isOver: building,
-      measure
-    })
-
-    let isGivenUp = false
-
-    void building.then(async () => {
-      if (newCode <= 0.5) {
-        await sleep(plan.coldMs ?? stories.ageMs())
-      }
-
-      isGivenUp = true
-    })
-
-    await Promise.all(
-      Array.from({ length: MOST_PAGES }, async (_value, page) => {
-        for (let ms = await stories.next(page); ms !== null && !isGivenUp; ms = await stories.next(page)) {
-          await work(page, ms + (warmedUp.has(page) ? 0 : startMs), () => isGivenUp)
-          warmedUp.add(page)
-        }
-      })
-    )
-
-    if (await stories.hasRoom()) {
-      pages.add()
-    }
-
-    if (!isGivenUp) {
-      await building
-      warmUp = { coldMs: stories.startMs() }
-    }
-  }
-
   await run.waitForPreparation()
-  pages.start(warmUp?.coldMs)
+  pages.start()
 
   async function capture(page: number, { id, text }: Task, isFirst: boolean) {
     const storyMs = Number(text) * random.spread(kind.noise ?? 0.1)
-    const isWarm = warmUp !== null && warmedUp.has(page)
     const startedAt = Date.now()
-    const coldMs = warmUp?.coldMs
-    await work(page, RELOAD_MS + (isFirst ? startMs * (isWarm ? newCode : 1) : 0))
+    await work(page, RELOAD_MS + (isFirst ? startMs : 0))
     const loadedAt = Date.now()
     await work(page, Math.max(0, storyMs * (isNew ? NEW_FACTOR : 1) - RELOAD_MS))
 
@@ -341,7 +295,6 @@ async function simulateMachine(options: {
     }
 
     const ms = Date.now() - startedAt
-    const before: PageBefore = { hadWarmUp: warmedUp.has(page), isWarm, ...(isWarm && coldMs && { coldMs }) }
     pages.review(ms, run.leftMs())
     onCaptured(id)
     run.answer(id, "", {
@@ -350,8 +303,7 @@ async function simulateMachine(options: {
         ms,
         isFirst,
         startMs: loadedAt - startedAt,
-        nextMs: isNew ? ms - storyMs * (NEW_FACTOR - 1) : ms,
-        ...(isFirst && { page: before })
+        nextMs: isNew ? ms - storyMs * (NEW_FACTOR - 1) : ms
       }
     })
   }

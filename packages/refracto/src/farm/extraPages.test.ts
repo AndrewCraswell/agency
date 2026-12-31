@@ -66,13 +66,6 @@ it("goes on with one page when more are too much, and adds others again if there
   expect([work(1, { load: 0.2 }), work(3, { load: 0.2, freeMemory: 1.9 }), work(4, { load: 0.2 })]).toEqual([1, 1, 2])
 })
 
-it("goes by the warm-up, because the pages already have the code after that", () => {
-  const { start, work } = startPages()
-  start(20_000)
-
-  expect(work(4, { load: 0.3 })).toBe(2)
-})
-
 it("doesn't count what the processors did before the real work", () => {
   const { start, work } = startPages()
   work(2, { load: 0 })

@@ -68,10 +68,17 @@ async function openRun({
     return response.json()
   }
 
+  await coordinator.answerClient(
+    new Request(FARM + "/preparation", {
+      method: "PUT",
+      body: JSON.stringify({ files: "site", later: "maps", settings: "{}" })
+    })
+  )
+
   return { session, work }
 }
 
-it("closes machines that started during a failed program upload", async () => {
+it("closes the session after a failed program upload", async () => {
   await expect(openRun({ store: () => new Response("Upload denied", { status: 403 }) })).rejects.toThrow(
     "answered with 403"
   )

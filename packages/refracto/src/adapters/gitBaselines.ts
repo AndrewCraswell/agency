@@ -1,6 +1,7 @@
 import path from "node:path"
 import type { BaselineChange, BaselineManifest } from "../contracts/baselines.ts"
 import type { BranchFile, BranchFiles } from "../contracts/branchFiles.ts"
+import { parseKey } from "../contracts/captureMode.ts"
 import type { BaselineStore } from "../contracts/recordStore.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
 import { isForkBranch } from "../forkBranch.ts"
@@ -177,7 +178,7 @@ function summarizeChanges() {
       if (isOnlyMarks) {
         isFlaky = changes[0]?.to?.flaky === true
         // A key starts with the story's ID. Each mode has one of its own.
-        changes.forEach(({ key }) => marked.add(key.split("/")[0]!))
+        changes.forEach(({ key }) => marked.add(parseKey(key).storyId))
       }
     },
     describeTakingBack: () => `Take back ${plural(count, "approval")} in Refracto`,

@@ -26,6 +26,13 @@ export interface FinishedStorybook {
   /** What each story file adds to that. */
   storyFiles: ReadonlyMap<string, Piece>
   pieces: ReadonlyMap<string, Piece>
+  /** When one module holds several independent stories, hash their shared code and each export separately. */
+  splitStories?(
+    this: void,
+    file: string,
+    names: ReadonlySet<string>,
+    dependencies: Iterable<string>
+  ): { module: string; shared: string; hashes: ReadonlyMap<string, string> } | null
   /**
    * Gets the pieces that nothing leads to. Returns what counts for every story, because one could use it all the same, or the
    * reason when such a piece means that the build isn't understood.

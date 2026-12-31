@@ -3,6 +3,7 @@ import { hashBytes } from "../../hash.ts"
 import type { FinishedFiles, FinishedStorybook } from "./buildReader.ts"
 import { readNames, type Piece } from "./pieces.ts"
 import { findEndOfValue, findNextCode } from "./scriptText.ts"
+import { hasIndirectImport, storyExports } from "./storyExports.ts"
 
 /*
  * Vite writes a file for each story file, and more for what several of them share. One script has a list with a line for each
@@ -37,13 +38,56 @@ export async function readFileForEachStory(build: FinishedFiles): Promise<Finish
     return { hash: hashBytes(content), uses: files }
   }
 
+  const pieces = new Map<string, Piece>([
+    ...[...list.texts].map(([file, text]) => [file, readPiece(text)] as const),
+    ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)
+  ])
+
+  // A computed import or an escaped specifier can refer back to a story without spelling its file name.
+  const indirectImports = new Set<string>()
+
+  // Parse the original script. Substituting preload names can leave fragments that are no longer valid JavaScript.
+  for (const file of list.texts.keys()) {
+    if (/\.m?js$/.test(file) && hasIndirectImport(build.texts.get(file)!)) {
+      indirectImports.add(file)
+    }
+  }
+
   return {
     page: readPiece(build.page),
     storyFiles: new Map([...list.lines].map(([storyFile, line]) => [storyFile, readPiece(line)])),
-    pieces: new Map([
-      ...[...list.texts].map(([file, text]) => [file, readPiece(text)] as const),
-      ...[...otherFiles].map(([file, hash]) => [file, { hash, uses: [] }] as const)
-    ]),
+    pieces,
+    splitStories(file, names, dependencies) {
+      const line = list.lines.get(file)
+
+      if (!line || names.size < 2) {
+        return null
+      }
+
+      const imports = [...line.matchAll(/\bimport\(\s*(["\x60\x27])\.\/([\w.-]+\.m?js)\1\s*\)/g)]
+
+      if (imports.length !== 1) {
+        return null
+      }
+
+      const module = ASSETS_DIR + imports[0]![2]
+      const code = list.texts.get(module)
+
+      if (!code || !readPiece(line).uses.includes(module)) {
+        return null
+      }
+
+      // A helper that imports this module can read a sibling export without a local reference to its name.
+      for (const dependency of dependencies) {
+        if (indirectImports.has(dependency) || pieces.get(dependency)!.uses.includes(module)) {
+          return null
+        }
+      }
+
+      const parts = storyExports(code, names, (text) => read(text).content)
+
+      return parts && { module, ...parts }
+    },
     // Nobody knows who loads such a file.
     findForEveryStory: (names) => ({ everyStory: names })
   }

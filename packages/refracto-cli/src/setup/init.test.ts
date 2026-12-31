@@ -111,6 +111,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   refracto:

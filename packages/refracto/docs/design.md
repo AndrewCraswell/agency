@@ -29,7 +29,7 @@ A mode is a named combination of viewport, color scheme, and Storybook globals, 
 shows that one as "Dark Mobile". A name that has spaces or capitals stays as written.
 
 Each mode inherits the project's browsers or replaces the list. Before capture, Refracto expands the mode into one
-entry per browser. Chrome keeps the mode key. The other keys end in `@firefox`, `@safari`, or `@edge`. The browser
+entry per browser. Every key ends in `@chrome`, `@firefox`, `@safari`, or `@edge`. The browser
 doesn't change the story's globals. The same queue distributes all entries, and each worker reuses pages by browser.
 The review app shows the browser alongside the mode name in a mixed run. Baseline files belong to the individual
 browser environments, so adding a browser leaves existing comparisons in place.
@@ -113,7 +113,7 @@ interface CaptureFarm {
 }
 interface FarmSession {
   machines: number
-  waitForMachine(): Promise<string> // what the first machine says about itself
+  waitForMachine(): Promise<string> // the environment once every browser is ready
   prepare(run: { files: Uint8Array; settings: string }): Promise<void> // before there is work
   share(tasks: readonly { name: string; text: string }[]): AsyncIterable<string> // answers, in any order
   close(): Promise<void>
@@ -1083,13 +1083,14 @@ sequenceDiagram
   participant C as Coordinator
   participant M as Machines
   participant O as Object store
-  B->>C: open: how long the run may take, name of the program
-  C->>M: start as many as the last run needed
-  M->>O: get the program and the last Storybook
-  Note over M: warm up with stories of the last run
-  Note over B: builds the Storybook
-  B->>O: save the new Storybook, packed
-  B->>C: prepare, then share the stories
+  Note over B: build and pack the Storybook
+  B->>C: open the session and plan the machine count
+  B->>O: upload the program and Storybook
+  B->>C: confirm preparation
+  C->>M: start machines
+  M->>O: load the program and current Storybook
+  M->>C: report browser measurements
+  B->>C: share the selected stories
   Note over C: sends machines home, or starts more
   loop until nothing is left
     M->>C: answers so far, and ask for more
@@ -1120,16 +1121,20 @@ processor can differ. All 329 stories of the review app come out byte for byte a
 
 What makes it fast, each measured with the review app's own Storybook on machines with 4 processors:
 
-- **Machines start when the upload begins.** Refracto builds the Storybook, checks the selected stories, and packs the
-  files before requesting machines. While the files upload, the machines can capture a few stories from the previous
-  run. Then the same pages load the new one. A file is only kept if its name contains its hash.
+- **Machines start after upload.** Opening a session only plans the initial capacity. The first successful preparation
+  request starts the machines once. They measure browser rendering and load only the current Storybook.
+- **Each machine opens one browser when the limit allows.** The farm starts a machine for each configured browser and
+  gives extra machines to the browsers with the most work per machine. It starts with planned picture counts, then
+  uses expected capture times and available pages for each browser as tasks arrive. When the limit is lower than the
+  browser count, the lightest workloads share machines. The farm combines each browser's test page measurement in
+  the same order as a local run. Retries stay with machines that have the right browser open.
 - **One queue, and the slowest stories first.** Each machine asks for more when it has almost nothing left. While all of its
   pages are busy for long, it gets nothing, because another machine could begin the next story sooner. The farm
   remembers how long each story took, starts with the slowest, and hands out work by expected time. A story that takes
   unusually long is also given to a second machine, and later to a third and fourth.
 - **As many pages for each machine as it has room for.** Four of a cloud's processors are usually two real ones. With heavy
   stories, more than two pages only slow each other down. With light ones, four finish 40% more. So each machine measures how
-  busy two pages keep it and how much memory they need. It adds two more, during its warm-up or later, when there is room for
+  busy two pages keep it and how much memory they need. It adds two more, during capture, when there is room for
   them and the run still lasts long enough to make up for their start.
 - **Nothing waits for the network.** A machine gets its next stories and their earlier accessibility results ahead of time,
   and saves pictures in the background. Everything between the farm and the build machine is compressed, which makes it
@@ -1141,7 +1146,7 @@ What makes it fast, each measured with the review app's own Storybook on machine
   With `--only-changed`, the result decides which stories they get, so then it only waits until they have the Storybook.
 - **What surely changed doesn't wait for other websites.** With `--only-changed`, a story is only left out when the files that
   it loads from other websites are still the same, and asking for all of them can take many seconds. A story with new code or
-  settings, or without an approved picture of the last run, needs no answer. The machines start with those, and get the
+  settings, or without a usable capture, needs no answer. The machines start with those, and get the
   others that need a new picture as soon as the websites have answered.
 - **Pages keep their code.** On Linux, Chromium forgets every file above 3 MB when a page goes to the next story, and then
   reads and compiles it again. An app that Webpack puts into one large file needed 10 seconds of processor time for each
@@ -1166,9 +1171,8 @@ next one. So the farm measures these in each run, and starts the next run with t
 | What | Used for | In a project's first run | At worst |
 | --- | --- | --- | --- |
 | How long the code of the whole Storybook takes to start, as a spread, because some machines need twice as long as others | How much of the time is left for stories | Pages that are still starting count with the time they have needed so far. More machines come once that shows | A machine has to spend at least 40% of its time on stories, so it costs at most 2.5 times what the stories alone need. A run that can't be in time with that takes longer |
-| Whether a warm-up made that start at least twice as fast | Whether the next run warms up | There is nothing to warm up with | A project that it never helps pays for it in the first run, then after 1, 2, 4, and at most 64 runs without one |
 | How much of the time is over when the Storybook has arrived | How much is left for the machines | 1 second, until it arrives | The first run gets a few machines late. When a slow computer or connection has used up more than half of the time, the run takes longer, because the machines always get 40% of the target |
-| How long a machine takes until its browser is open | When to start machines before the Storybook is there, and when added ones can help | 10 seconds, until the first machine is ready | A few machines too many or too few |
+| How long a machine takes until its browser is open | Whether adding machines can help | 10 seconds, until the first machine is ready | A few machines too many or too few |
 | How busy the first pages keep the processors | Whether a machine gets more pages | The same, because each machine measures it for itself | The new pages slow the others down until they have started. That only happens when the run lasts long enough to make up for it |
 | How much memory the first pages need | The same | The same | Machines stop. After the second one, the next ones start with half as many pages, in later runs too, until machines have room for more again. The stories that were lost are captured again. One that was on two of these machines goes to a machine with one page, which does nothing else |
 | How long the stories take | How many machines there are, and which stories come first | A first guess that every finished story corrects | The first run gets more machines than later ones |
@@ -1177,10 +1181,6 @@ The code of the whole Storybook starts in a page's first story. That takes a sec
 build puts 60 MB of code into a single file. Storybook says when that code and the story's own are there, so a slow start is
 never mistaken for a slow story. It also has a time limit of its own, three times that of a story. The story's own limit
 counts from then.
-
-A warm-up doesn't help such a project, because that file is new in each build. If a machine is still warming up when the new
-Storybook arrives, it compares the two. When most of the code is new, it closes the pages and starts with the new one.
-Otherwise it finishes the warm-up, but never waits longer for that than starting again would take.
 
 If the browser fails in a story while several pages are at work, the machine goes on with one page and tries that story once
 more. So a machine with too many pages for its memory never makes a story fail.
@@ -1652,7 +1652,14 @@ another built file is captured each time. So is one that starts a web worker wit
 nothing says which ones it uses. A page doesn't report the script of a service worker, so with one of those, every story is
 captured each time.
 
-**What else counts.** The engine keeps the results of a full run in `captures.json`, with everything else that decides how
+**Individual Vite stories.** When the story index identifies each export and the loader points to a single module,
+Acorn separates independent story objects from shared code. All imports and shared code remain in each fingerprint.
+References between exports, initializers that can execute code and uncertain syntax keep the affected code shared.
+If the story module or a dependency leads back to the module, a helper can read any sibling export. Refracto keeps
+the whole module in that case and when it detects computed or escaped import paths in those files or the shared preview.
+Other build formats retain their existing dependency checks.
+
+**What else counts.** The engine keeps reusable results across runs in `captures.json`, with everything else that decides how
 a capture turns out:
 
 | What changed | What happens |
@@ -1662,10 +1669,15 @@ a capture turns out:
 | Nothing known, but the browser runs on this computer instead of in the container | Every story is captured, because fonts and display settings can change there without a trace |
 | A static file that any story asked for, even if it was missing | Every story is captured, because the request doesn't say which story needs it |
 | The mode's viewport, color scheme, or globals | The stories in that mode are captured |
-| The approved picture isn't the one from the full run | That story is captured |
+| The approved picture changed | Recapture unless the saved picture now matches the approval |
 | A file that the story loads from another website | That story is captured. Refracto asks for the file again, the way the browser did, because a website can choose its answer by that. The headers that decide whether a browser may use the file count too. When the browser has the file already, it reports only a few headers, and no website ever got such a request. Nothing says which of the earlier requests brought the file. The story can then only be left out if all of them brought the same file, and still do |
-| The story is new, failed, or was unstable | It is captured each time |
+| The story is flaky, failed, or was unstable | It is captured each time |
 | The story asked another website for something that can't be compared, such as a request that had no answer, sends data, or carries a cookie or a key. The same goes for anything that a script loads itself, because it can show everything about the answer | It is captured each time |
+
+Each completed run carries validated results into the next cache, including the files they requested and any external
+answers to verify again. A stable pending change keeps its original comparison and requires the same baseline and images.
+A pending new story remains new. The review always uses current decisions and accessibility allowances.
+The cache retains at most three earlier versions per key without external answers. Named runs leave the cache alone.
 
 **Service workers.** Libraries such as Mock Service Worker answer a story's requests in the browser, and pass on the ones that
 they don't know. The page only shows that the worker answered. So Refracto leaves out the page's own request, and counts what
@@ -1675,6 +1687,9 @@ the worker asks other websites for:
 - A file that the worker passes on is compared like any other. What the page wanted it for still decides whether it can be.
 - If the worker doesn't read such a file, Chromium doesn't show what is in it, and the story is captured each time. Mock
   Service Worker does read them.
+
+The manifest and the approved images can expire separately. Before reusing an approval, Refracto checks for the
+original image and any copy with ignored elements removed. If either is missing, it captures that story and mode again.
 
 **What a run says about it.** A result that was taken over has `unchangedSince` with the commit it comes from. It counts as
 unchanged, and its accessibility issues are compared with the ones that are ignored now. A run that left stories out never replaces

@@ -14,7 +14,11 @@ it("says what the farm has only once the farm has it, so that other work doesn't
 
   const farm: FarmSession = {
     machines: 1,
-    waitForMachine: () => ready.promise,
+    waitForMachine: () => {
+      events.push("Waits for a browser.")
+
+      return ready.promise
+    },
     prepare({ files }) {
       expect(files.byteLength).toBeGreaterThan(0)
       ready.resolve(JSON.stringify({ environment: {}, rendererId: "a machine", workers: 1 }))
@@ -59,6 +63,7 @@ it("says what the farm has only once the farm has it, so that other work doesn't
   expect(events).toEqual([
     "The farm has the storybook.",
     "Says storybook.",
+    "Waits for a browser.",
     "The farm has the stories.",
     "Says stories.",
     "Waits for answers."

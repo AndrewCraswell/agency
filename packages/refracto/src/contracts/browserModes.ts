@@ -1,6 +1,9 @@
 import { browsers, type CaptureBrowser, type ConfiguredModes, type CaptureModes } from "./captureMode.ts"
 import { browserNames, type BrowserName } from "./captureRunner.ts"
 
+const DEFAULT_BROWSER: CaptureBrowser = "chrome"
+const BROWSER_SEPARATOR = "@"
+
 const engines: Record<CaptureBrowser, BrowserName> = {
   chrome: "chromium",
   firefox: "firefox",
@@ -15,23 +18,35 @@ export const browserLabels: Record<BrowserName, string> = {
   edge: "Edge"
 }
 
-/**
- * A browser is part of the mode's identity everywhere, from the task queue to approval. Chrome keeps the
- * unsuffixed key even when another browser is added. Configured mode names cannot contain @.
- */
-export function browserModes(modes: ConfiguredModes, defaults: readonly CaptureBrowser[] = ["chrome"]): CaptureModes {
+export function browserModeKey(name: string, browser: CaptureBrowser): string {
+  return name + BROWSER_SEPARATOR + browser
+}
+
+export function parseBrowserMode(mode: string) {
+  const [name = "", suffix = DEFAULT_BROWSER, extra] = mode.split(BROWSER_SEPARATOR)
+  const browser = browsers.find((choice) => choice === suffix)
+
+  if (!browser || extra !== undefined) {
+    throw new Error(`Invalid browser in mode ${mode}.`)
+  }
+
+  return { name, browser: engines[browser] }
+}
+
+/** The browser is part of every mode key, even when the project captures only one browser. */
+export function browserModes(
+  modes: ConfiguredModes,
+  defaults: readonly CaptureBrowser[] = [DEFAULT_BROWSER]
+): CaptureModes {
   return Object.fromEntries(
     Object.entries(modes).flatMap(([name, { browsers: selected = defaults, ...mode }]) =>
-      selected.map((browser) => [browser === "chrome" ? name : `${name}@${browser}`, mode])
+      selected.map((browser) => [browserModeKey(name, browser), mode])
     )
   )
 }
 
 export function browserForMode(mode: string): BrowserName {
-  const suffix = mode.split("@")[1]
-  const browser = browsers.find((name) => name === suffix)
-
-  return browser ? engines[browser] : "chromium"
+  return parseBrowserMode(mode).browser
 }
 
 /** Order is fixed so reordering the config never changes an environment. */

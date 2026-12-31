@@ -20,23 +20,14 @@ registerHooks({ resolve: (specifier, context, next) =>
 
 /**
  * A farm on this computer. Each of its machines is a process of its own, with the program that a real machine gets.
- * `losesMachine` stops the first machine as soon as it has work. After its first run, `warmsUp` holds back each Storybook
- * until a machine has got the last one to warm up with and `isWarm` settles. `changeLastRun` changes what the farm
- * remembers of a run. `processors` is how many a machine seems to have. Half as many pages work from the start.
+ * Set losesMachine to stop the first machine as soon as it has work.
  */
-export async function startLocalFarm({
-  losesMachine = false,
-  warmsUp = false,
-  isWarm = async (): Promise<void> => undefined,
-  processors = 2,
-  changeLastRun = (run: LastRun) => run
-} = {}) {
+export async function startLocalFarm({ losesMachine = false, processors = 2 } = {}) {
   const objects = memoryObjects()
   const machines: ReturnType<typeof spawn>[] = []
   const problems: string[] = []
   let coordinator: Coordinator | undefined
   let lastRun: LastRun | null = null
-  let warmUp = Promise.withResolvers<void>()
 
   async function startMachine(own: Coordinator, index: number, program: string) {
     const link = await serve(async (request) => {
@@ -45,10 +36,6 @@ export async function startLocalFarm({
       }
 
       const response = (await answerObject(objects, request)) ?? (await own.answerMachine(String(index), request))
-
-      if (lastRun && request.method === "GET" && request.url.endsWith(lastRun.preparation.files)) {
-        void isWarm().then(warmUp.resolve)
-      }
 
       if (losesMachine && index === 0 && request.url.endsWith("/work")) {
         machine.kill()
@@ -65,6 +52,7 @@ export async function startLocalFarm({
           ...process.env,
           REFRACTO_FARM: link,
           REFRACTO_PROGRAM: program,
+          REFRACTO_RENDERER: "test image",
           REFRACTO_PAGES: String(processors)
         },
         stdio: ["ignore", "ignore", "inherit"]
@@ -95,15 +83,13 @@ export async function startLocalFarm({
 
     if (pathname === "/runs") {
       const { program, ...plan }: RunPlan & { program: string } = JSON.parse(await request.text())
-      warmUp = Promise.withResolvers()
 
       const own = createCoordinator({
         plan,
         lastRun,
         onFinished: (finished) => {
-          lastRun = changeLastRun(finished)
+          lastRun = finished
         },
-        // As in a cloud, the program is on its way while the machines start.
         onNeeded: (numbers) =>
           void waitForObject(objects, `files/${program}`).then(() =>
             Promise.all(numbers.map((number) => startMachine(own, number, program)))
@@ -119,10 +105,6 @@ export async function startLocalFarm({
       machines.forEach((machine) => machine.kill())
 
       return new Response(null, { status: 204 })
-    }
-
-    if (warmsUp && lastRun && request.method === "PUT" && pathname.endsWith("/preparation")) {
-      await warmUp.promise
     }
 
     return (await answerObject(objects, request)) ?? coordinator!.answerClient(request)

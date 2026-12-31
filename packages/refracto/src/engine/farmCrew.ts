@@ -1,5 +1,6 @@
 import type { CaptureEnvironment } from "../contracts/baselines.ts"
-import type { FarmSession, FarmTask } from "../contracts/captureFarm.ts"
+import { browserForMode, selectedBrowsers } from "../contracts/browserModes.ts"
+import type { BrowserCounts, FarmSession, FarmTask } from "../contracts/captureFarm.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
@@ -12,9 +13,6 @@ import type { StepTimes } from "./stepTimes.ts"
 import { hasNoLook } from "./storyBaseline.ts"
 import { packStorybook } from "./storybookPackage.ts"
 import type { StoryTrace } from "./storyTrace.ts"
-
-/** Enough for each page of a machine to take a few. */
-const EXAMPLES = 32
 
 /** What a machine of a farm says about itself once its browser runs. */
 export interface MachineDescription {
@@ -31,8 +29,6 @@ export interface MachineSettings {
   timeoutMs: number
   /** The version of axe, or null when accessibility checks are off for the whole run. */
   axeVersion: string | null
-  /** Stories from everywhere in the Storybook. Machines of the next run can warm up with them. Tests could take long. */
-  examples: readonly StoryIdentity[]
 }
 
 /** What a machine of a farm answers for one story. */
@@ -50,13 +46,7 @@ export interface MachineTimes {
   started: number
   gotProgram: number
   openedBrowser: number
-  /** When its pages were warm. 0 when it had no time for that. */
-  warmedUp: number
-  /** How busy its usual pages kept its processors, from 0 to 1. Null when it had no time to find out. */
-  load: number | null
-  /** How many pages it captures with. */
   pages: number
-  /** How long the farm took to answer this machine the last time. */
   roundTripMs: number
   gotStorybook: number
   startedStory: number
@@ -78,7 +68,10 @@ export type FarmCrewOptions = Pick<
 export type SentToFarm = "storybook" | "stories"
 
 /** Captures on the machines of a farm. They run `captureStories` with the same code as this machine would. */
-export async function openFarmCrew(open: () => Promise<FarmSession>, options: FarmCrewOptions): Promise<CaptureCrew> {
+export async function openFarmCrew(
+  open: (counts: BrowserCounts) => Promise<FarmSession>,
+  options: FarmCrewOptions
+): Promise<CaptureCrew> {
   const { accessibility, buildDir, modes, onSent, projectDir, timeoutMs } = options
   const stabilizers = prepareStabilizers(options.stabilizers)
   const began = Date.now()
@@ -86,30 +79,36 @@ export async function openFarmCrew(open: () => Promise<FarmSession>, options: Fa
   const [storybook, axeVersion] = await Promise.all([packStorybook(buildDir, projectDir), readVersion("axe-core")])
 
   const { captures } = options
-  const calm = captures.filter(({ hasTest }) => !hasTest)
 
   const settings: MachineSettings = {
     modes,
     stabilizers,
     timeoutMs,
-    axeVersion: accessibility ? axeVersion : null,
-    examples: takeEvenly(calm.length > 0 ? calm : captures, EXAMPLES)
+    axeVersion: accessibility ? axeVersion : null
   }
 
-  const farm = await open()
+  const counts: BrowserCounts = {}
+
+  for (const browser of selectedBrowsers(modes)) {
+    counts[browser] = 0
+  }
+
+  for (const { mode } of captures) {
+    const browser = browserForMode(mode)
+    counts[browser] = (counts[browser] ?? 0) + 1
+  }
+
+  const farm = await open(counts)
 
   try {
-    const [description] = await Promise.all([
-      farm.waitForMachine(),
-      farm
-        .prepare({
-          files: storybook.bytes,
-          later: storybook.later,
-          settings: JSON.stringify(settings),
-          spentMs: Date.now() - began
-        })
-        .then(() => onSent?.("storybook"))
-    ])
+    await farm.prepare({
+      files: storybook.bytes,
+      later: storybook.later,
+      settings: JSON.stringify(settings),
+      spentMs: Date.now() - began
+    })
+    onSent?.("storybook")
+    const description = await farm.waitForMachine()
 
     const { environment, rendererId, workers }: MachineDescription = JSON.parse(description)
     const fileNames = createFileNames(storybook.siteFiles)
@@ -156,17 +155,11 @@ function* createTasks(
         const known = findBaseline(identity.key)
         yield {
           name: identity.key,
+          browser: browserForMode(identity.mode),
           text: JSON.stringify({ identity, known }),
           ...(hasNoLook(known) && { isNew: true })
         }
       }
     }
   }
-}
-
-/** Returns at most `count` of the items, from everywhere in the list. */
-function takeEvenly<Item>(items: readonly Item[], count: number): Item[] {
-  const step = Math.ceil(items.length / count)
-
-  return items.filter((_item, index) => index % step === 0)
 }

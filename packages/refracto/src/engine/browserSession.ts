@@ -1,7 +1,7 @@
 import type { CaptureEnvironment } from "../contracts/baselines.ts"
 import type { BrowserName, CaptureRunner, CaptureSession } from "../contracts/captureRunner.ts"
-import { hashBytes } from "../hash.ts"
 import { measureEnvironment } from "./captureEnvironment.ts"
+import { combinedEnvironment } from "./combinedEnvironment.ts"
 import { CHROMIUM_LAUNCH_ARGS } from "./renderingProfile.ts"
 
 const MB = 1024 ** 2
@@ -64,16 +64,7 @@ export async function openBrowsers(runner: CaptureRunner, names: readonly Browse
   }
 
   const browsers = ready.map(({ environment }) => environment)
-  const first = browsers[0]!
-
-  const environment: CaptureEnvironment =
-    browsers.length === 1
-      ? first
-      : {
-          ...first,
-          id: `${first.os}-browsers-${hashBytes(JSON.stringify(browsers)).slice(0, 16)}`,
-          browsers
-        }
+  const environment = combinedEnvironment(browsers)
 
   const sessions: BrowserSessions = {
     forBrowser(browser) {

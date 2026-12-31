@@ -7,6 +7,6 @@
   },
   "createdAt": "2026-12-23T15:07:26.867Z",
   "entries": {
-    "app-notfoundpage--missing/default": {"image":"38381b015db445cd1fbf31a956535bbcd53c4a2d48fe82bafbc1a02048fd0df0","violations":{}}
+    "app-notfoundpage--missing/default@chrome": {"image":"38381b015db445cd1fbf31a956535bbcd53c4a2d48fe82bafbc1a02048fd0df0","violations":{}}
   }
 }

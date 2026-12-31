@@ -42,3 +42,12 @@ it("shows nothing for a run that captured everything, and no commit for one with
     since: null
   })
 })
+
+it("does not credit a single commit for pictures reused from different pushes", async () => {
+  expect(
+    await describe([
+      story("Card", "Small", { unchangedSince: "11111111" }),
+      story("Card", "Large", { unchangedSince: "22222222" })
+    ])
+  ).toMatchObject({ since: null })
+})

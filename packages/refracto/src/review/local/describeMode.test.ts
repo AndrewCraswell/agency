@@ -33,7 +33,7 @@ describe("a mode’s name", () => {
 
     const mixed = {
       ...run,
-      modes: { desktop: { viewport }, "desktop@firefox": { viewport } },
+      modes: { "desktop@chrome": { viewport }, "desktop@firefox": { viewport } },
       environment: { ...chrome, browsers: [chrome, firefox] }
     }
 

@@ -5,7 +5,7 @@ import { sum, sumBy } from "es-toolkit"
 import { localFiles } from "../src/adapters/localFiles.ts"
 import { localRunner } from "../src/adapters/localRunner.ts"
 import { selectedBrowsers } from "../src/contracts/browserModes.ts"
-import type { FarmSession } from "../src/contracts/captureFarm.ts"
+import type { BrowserCounts, FarmSession } from "../src/contracts/captureFarm.ts"
 import { parseKey, type CaptureMode } from "../src/contracts/captureMode.ts"
 import { applyDecisions } from "../src/engine/decisions.ts"
 import type { MachineAnswer, MachineTimes } from "../src/engine/farmCrew.ts"
@@ -79,11 +79,12 @@ let asked = 0
 const answers: (Pick<MachineAnswer, "result" | "stepTimes" | "times"> & { at: number; bytes: number })[] = []
 const marks: Record<string, number> = {}
 
-async function openFarm() {
+async function openFarm(browserCounts: BrowserCounts) {
   asked = Date.now()
 
   return watch(
     await farm.open({
+      browserCounts,
       machines: Number(values.machines),
       targetMs: Number(values.seconds) * 1000,
       isPartial: values.changed !== undefined,
@@ -242,14 +243,13 @@ function report() {
   const between = (from: keyof MachineTimes, to: keyof MachineTimes) =>
     first.flatMap((times) => (times[to] === 0 ? [] : [(Number(times[to]) - Number(times[from])) / 1000]))
 
-  console.warn("Once per machine, during the upload:")
+  console.warn("Once per machine, after the upload:")
   line(
     "machine starts, from asking",
     first.map(({ started }) => (started + ahead - asked) / 1000)
   )
   line("loads the program and Playwright", between("started", "gotProgram"))
   line("opens browsers and draws test pages", between("gotProgram", "openedBrowser"))
-  line("warms up", between("openedBrowser", "warmedUp"))
 
   console.warn("Once per run:")
 

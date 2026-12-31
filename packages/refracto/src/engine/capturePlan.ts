@@ -1,4 +1,4 @@
-import type { CaptureModes } from "../contracts/captureMode.ts"
+import { captureKey, type CaptureModes } from "../contracts/captureMode.ts"
 import type { StoryIdentity } from "../contracts/runRecord.ts"
 import type { Story } from "./storybookBuild.ts"
 
@@ -7,7 +7,7 @@ export function planCaptures(stories: readonly Story[], modes: CaptureModes): St
   return Object.keys(modes)
     .flatMap((mode) =>
       stories.map((story) => ({
-        key: `${story.id}/${mode}`,
+        key: captureKey(story.id, mode),
         storyId: story.id,
         title: story.title,
         name: story.name,

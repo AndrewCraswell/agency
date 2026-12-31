@@ -54,43 +54,44 @@ it("captures only the named stories, and leaves everything else as it was", { ti
   })
 
   const run = (...names: string[]) => project.refracto("run", ...names, "--build-dir", build)
-  const changed = await run("card--wide/dark")
+  const key = "card--wide/dark@chrome"
+  const changed = await run(key)
 
   expect(changed.output).toContain("Taking 1 screenshot ")
   expect(changed.output).toContain("1 result: 1 changed.")
   expect(changed.output).toContain("only about the stories you named")
   expect(changed.code).toBe(1)
   expect(JSON.parse(await readStatus())).toMatchObject({
-    onlyStories: ["card--wide/dark"],
+    onlyStories: [key],
     passed: null,
     left: 1,
-    stories: [{ id: "card--wide", mode: "dark", status: ["changed"] }]
+    stories: [{ id: "card--wide", mode: "dark@chrome", status: ["changed"] }]
   })
 
   await project.refracto("approve", "--all")
   const accepted = await readBaselines()
 
   expect(Object.keys(approved ?? {})).toHaveLength(6)
-  expect(accepted?.["card--wide/dark"]).not.toEqual(approved?.["card--wide/dark"])
-  expect({ ...accepted, "card--wide/dark": null }).toEqual({ ...approved, "card--wide/dark": null })
+  expect(accepted?.[key]).not.toEqual(approved?.[key])
+  expect({ ...accepted, [key]: null }).toEqual({ ...approved, [key]: null })
 
-  const passing = await run("card--wide/dark", "--json")
+  const passing = await run(key, "--json")
 
   expect(passing.output).toContain("Nothing to review in these stories.")
   expect(passing.output).toContain('"passed": null')
   expect(passing.code).toBe(0)
 
-  const after = expect.stringMatching(/card--wide\/dark\/after\.png$/)
+  const after = expect.stringMatching(/card--wide\/dark@chrome\/after\.png$/)
 
   expect(JSON.parse(await readStatus())).toMatchObject({
-    onlyStories: ["card--wide/dark"],
+    onlyStories: [key],
     passed: null,
     left: 0,
-    stories: [{ id: "card--wide", mode: "dark", status: [], share: 0, after, difference: null }]
+    stories: [{ id: "card--wide", mode: "dark@chrome", status: [], share: 0, after, difference: null }]
   })
 
   const latest = await records.loadRun()
-  await access(path.join(folder, "runs", latest?.id ?? "", "images", "card--wide", "dark", "after.png"))
+  await access(path.join(folder, "runs", latest?.id ?? "", "images", "card--wide", "dark@chrome", "after.png"))
 
   const unknown = await run("card-wide", "list--long")
 
