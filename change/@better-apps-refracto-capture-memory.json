@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Process captured results and write CI parts in batches. Update the CLI together with the project package",
+  "packageName": "@better-apps/refracto",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

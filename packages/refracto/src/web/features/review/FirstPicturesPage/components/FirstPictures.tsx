@@ -14,6 +14,7 @@ import { ReviewObstacleDialog } from "../../RunPage/components/SubmitReview/Revi
 import { useSendReview } from "../../RunPage/components/SubmitReview/useSendReview.ts"
 import { useReview } from "../../useReview.ts"
 import {
+  STARTING_ISSUES,
   approveFirst,
   countIssues,
   describeBroken,
@@ -25,6 +26,7 @@ import {
 import { AccessMessage } from "./AccessMessage.tsx"
 import { ApproveFirst, type FirstChoices } from "./ApproveFirst.tsx"
 import { BrokenStories } from "./BrokenStories.tsx"
+import { FirstGrid } from "./FirstGrid.tsx"
 import { useFirstPicturesStyles } from "./FirstPictures.styles.ts"
 import { PictureGrid } from "./PictureGrid.tsx"
 import { PicturesMenu } from "./PicturesMenu.tsx"
@@ -56,13 +58,20 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
   const issues = listStartingIssues(withIssues, review)
   const failed = broken.filter(hasFailed)
   const approved = choices.ignoresIssues ? [...ready, ...withIssues] : ready
-  const acceptsFailures = choices.acceptsFailures && failed.length > 0
-  const isComplete = acceptsFailures ? failed.length === broken.length : broken.length === 0
+  const summary = run.overview
+  const blocked = summary ? summary.waitingCount - summary.readyCount - summary.heldByIssuesCount : broken.length
+  const acceptsFailures = choices.acceptsFailures && (summary ? Boolean(summary.failedStoryCount) : failed.length > 0)
+  const isComplete = blocked === 0 || (acceptsFailures && blocked === (summary?.failedCount ?? failed.length))
 
   const decided = {
     ...review,
     toSubmission: () => ({
-      ...approveFirst(review.toSubmission(), approved, choices.ignoresIssues ? issues : new Map()),
+      ...(summary
+        ? {
+            ...review.toSubmission(),
+            approvesReady: { seen: summary.seen, ...(choices.ignoresIssues && { ignoresIssuesWith: STARTING_ISSUES }) }
+          }
+        : approveFirst(review.toSubmission(), approved, choices.ignoresIssues ? issues : new Map())),
       ...(acceptsFailures && { acceptsFailures })
     })
   }
@@ -70,7 +79,7 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
   const sending = useSendReview(run, decided, {
     title: "First pictures approved",
     ...(access?.repository && { to: "/runs/last-steps" }),
-    ...(!(isComplete && approved.length === ready.length + withIssues.length) && {
+    ...(!(isComplete && (choices.ignoresIssues || !(summary?.heldByIssuesCount ?? withIssues.length))) && {
       body: "What still needs a fix waits in this run."
     })
   })
@@ -82,7 +91,7 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
   const components = sortBy([...groupByComponent(run.changes)], [({ title }) => title.toLowerCase()])
   const shown = components.filter(({ title }) => title.toLowerCase().includes(filter.trim().toLowerCase()))
 
-  if (view === "broken" && broken.length > 0) {
+  if (view === "broken" && blocked > 0) {
     return (
       <div className={classes.page}>
         <BrokenStories run={run} broken={broken} onBack={() => void setView(null)} />
@@ -113,7 +122,8 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
                 First pictures
               </Title2>
               <Body1 className={classes.scope}>
-                {plural(components.length, "component")}, {plural(run.changes.length, "story", "stories")}
+                {plural(summary?.firstComponentCount ?? components.length, "component")},{" "}
+                {plural(summary?.storyCount ?? run.changes.length, "story", "stories")}
               </Body1>
             </div>
             <div className={classes.actions}>
@@ -136,9 +146,17 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
               )}
               {canReview && !isUnderReview && (
                 <ApproveFirst
-                  pictureCount={sizeOf(approved)}
-                  failed={{ count: failed.length, haveNotLoaded: haveAllNotLoaded(failed) }}
-                  issueCount={countIssues(issues)}
+                  pictureCount={
+                    summary
+                      ? summary.readyCount + (choices.ignoresIssues ? summary.heldByIssuesCount : 0)
+                      : sizeOf(approved)
+                  }
+                  failed={{
+                    count: summary?.failedStoryCount ?? failed.length,
+                    haveNotLoaded: summary ? summary.allFailedToLoad : haveAllNotLoaded(failed)
+                  }}
+                  issueCount={summary?.heldByIssuesCount ?? countIssues(issues)}
+                  countsPictures={Boolean(summary)}
                   isForPullRequests={access?.repository !== null}
                   choices={choices}
                   onChange={setChoices}
@@ -150,13 +168,22 @@ export function FirstPictures({ run, access }: FirstPicturesProps) {
           </>
         )}
       </div>
-      {broken.length > 0 && !isSending && (
+      {summary && blocked > 0 && !isSending && (
+        <InlineMessage intent="warning" action={{ label: "Show them", onClick: () => void setView("broken") }}>
+          {plural(blocked, "screenshot")} {blocked === 1 ? "needs" : "need"} a fix.
+        </InlineMessage>
+      )}
+      {!summary && broken.length > 0 && !isSending && (
         <InlineMessage intent="warning" action={{ label: "Show them", onClick: () => void setView("broken") }}>
           {describeBroken(broken)}
         </InlineMessage>
       )}
       <div inert={isSending} className={mergeClasses(isSending && classes.resting)}>
-        <PictureGrid run={run} components={shown} onShowAll={() => setFilter("")} />
+        {summary ? (
+          <FirstGrid id={run.id} filter={filter} onClear={() => setFilter("")} />
+        ) : (
+          <PictureGrid run={run} components={shown} onShowAll={() => setFilter("")} />
+        )}
       </div>
       {obstacle && <ReviewObstacleDialog run={run} review={decided} sending={sending} obstacle={obstacle} />}
     </div>

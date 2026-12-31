@@ -1,11 +1,25 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
-import type { Mention, RunSummary } from "../../../review/model.ts"
+import type { RowDecision, Mention, RunSummary } from "../../../review/model.ts"
 import { NO_DECISIONS, type Decisions } from "../../../review/verdicts.ts"
 import type { Guest } from "../components/CommentBox/commentDraft.ts"
 import { projectAddress } from "../projectAddress.ts"
 
 export interface Draft extends Decisions {
+  /** A bulk decision is tied to the version the reviewer actually saw. */
+  approvedVersion?: string | undefined
+  edited?: Readonly<
+    Record<
+      string,
+      {
+        before: RunSummary["counts"]
+        after: RunSummary["counts"]
+        readyBefore: number
+        row: RowDecision
+        size: number
+      }
+    >
+  >
   note: string
   /** Everyone who was picked for the note, even if their name is gone from it by now. */
   mentions?: readonly Mention[]

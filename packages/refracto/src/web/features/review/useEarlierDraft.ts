@@ -1,9 +1,13 @@
 import { skipToken } from "@reduxjs/toolkit/query"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import type { RunDetails } from "../../../review/model.ts"
-import { useGetRunQuery, useGetRunsQuery } from "../../shared/api/reviewApi.ts"
-import { useDrafts } from "../../shared/state/drafts.ts"
+import { countScreenshots } from "../../../review/verdicts.ts"
+import { describeError } from "../../shared/api/describeError.ts"
+import { useGetOverviewQuery, useLazyGetStoryQuery, useGetRunsQuery } from "../../shared/api/reviewApi.ts"
+import { useNotify } from "../../shared/hooks/useNotify.tsx"
+import { useDrafts, EMPTY_DRAFT } from "../../shared/state/drafts.ts"
 import { moveDraft } from "../../shared/state/moveDraft.ts"
+import { recordEdits, totals } from "./reviewWindow.ts"
 
 /**
  * Brings along what this person decided in a run that this one replaced, and hasn't sent yet. Returns whether that is
@@ -27,7 +31,11 @@ export function useEarlierDraft(run: RunDetails | undefined): boolean {
       )
     : undefined
 
-  const { currentData: replaced, isFetching } = useGetRunQuery(earlier?.id ?? skipToken, {
+  const notify = useNotify()
+  const [failed, setFailed] = useState("")
+  const [load] = useLazyGetStoryQuery()
+
+  const { currentData: replaced, isFetching } = useGetOverviewQuery(earlier?.id ?? skipToken, {
     // Another run can have replaced it since it was read.
     refetchOnMountOrArgChange: true
   })
@@ -36,15 +44,74 @@ export function useEarlierDraft(run: RunDetails | undefined): boolean {
   const isReplacement = !isFetching && replaced !== undefined && replaced.replacedBy === run?.id
   const draft = isReplacement ? drafts[replaced.id] : undefined
 
+  const target = run?.id
+  const overview = run?.overview
+  const short = overview ? undefined : run
   useEffect(() => {
-    if (run && replaced && draft) {
-      update(run.id, (own) => moveDraft(draft, replaced, run, own))
-      discard(replaced.id)
+    if (!target || !replaced || !draft || failed === target) {
+      return
     }
-  }, [run, replaced, draft, update, discard])
+
+    let stopped = false
+
+    async function story(id: string, storyId: string) {
+      const result = await load({ id, storyId }, true)
+
+      if (result.error && !describeError(result.error).isMissing) {
+        throw result.error
+      }
+
+      return result.data ? [result.data] : []
+    }
+
+    const previous = replaced.id
+    const saved = draft
+    const id = target
+
+    async function bring() {
+      const ids = new Set([...Object.keys(saved.verdicts), ...Object.keys(saved.acceptedIssues)])
+      let next = moveDraft(saved, { changes: [] }, { changes: [] }, useDrafts.getState().drafts[id] ?? EMPTY_DRAFT)
+
+      for (const storyId of ids) {
+        if (stopped) {
+          return
+        }
+
+        const [before, after] = await Promise.all([story(previous, storyId), story(id, storyId)])
+        next = moveDraft(saved, { changes: before }, { changes: after }, next)
+
+        if (overview) {
+          next = recordEdits(next, after)
+        }
+      }
+
+      if (stopped) {
+        return
+      }
+
+      const counts = overview ? totals(overview, next).counts : countScreenshots(short?.changes ?? [], next)
+      update(id, () => ({ ...next, counts }))
+      discard(previous)
+
+      if (saved.approvedVersion) {
+        notify({ title: "Check the new run before approving all again", intent: "info" })
+      }
+    }
+
+    void bring().catch(() => {
+      if (!stopped) {
+        setFailed(id)
+        notify({ title: "Couldn’t load your earlier decisions", intent: "error" })
+      }
+    })
+
+    return () => {
+      stopped = true
+    }
+  }, [target, overview, short, replaced, draft, update, discard, load, failed, notify])
 
   const isListing = hasOthers && !runs && !hasNoList
-  const isMoving = earlier !== undefined && (isFetching || isReplacement)
+  const isMoving = failed !== target && earlier !== undefined && (isFetching || isReplacement)
 
   return isWaiting && (isListing || isMoving)
 }

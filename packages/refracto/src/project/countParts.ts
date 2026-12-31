@@ -6,7 +6,9 @@ import { fingerprintStories } from "../engine/finishedFiles/fingerprintStories.t
 import { divideRun } from "../engine/runParts.ts"
 import { readSiteFile } from "../engine/siteServer.ts"
 import { readStories } from "../engine/storybookBuild.ts"
+import { captureTables } from "../engine/storySelection.ts"
 import { selectStories } from "../engine/storySelection.ts"
+import { createSpool } from "../spool.ts"
 import { readCaptures } from "./capturesFile.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
 import { DATA_DIR } from "./dataDir.ts"
@@ -35,7 +37,8 @@ async function countCaptures(config: ResolvedConfig, flags: PartsFlags): Promise
   const { modes, project, records, stabilizers, storyTimeoutMs } = config
   const { buildDir } = flags
   const plan = planCaptures(await readStories(buildDir), modes)
-  const since = flags.onlyChanged ? await readCaptures(DATA_DIR) : null
+  using previous = createSpool()
+  const since = flags.onlyChanged ? await readCaptures(DATA_DIR, captureTables(previous)) : null
 
   if (!since) {
     return plan.length

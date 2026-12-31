@@ -8,7 +8,12 @@ export function openInMemory({ captures, part, plannedKeys, run }: FinishedPart)
     part,
     plan: { count: plannedKeys.length, hash: plannedKeys.join() },
     run: { ...run, results: [] },
-    captures,
+    captures: captures && {
+      ...captures,
+      stories: new Map(captures.stories),
+      externalAnswers: new Map(captures.externalAnswers),
+      requestedFiles: new Map(captures.requestedFiles)
+    },
     characters: JSON.stringify(run).length,
     async *readResults() {
       // One at a time, so that nothing can count on getting them together.

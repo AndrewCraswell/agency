@@ -1,4 +1,4 @@
-import { once } from "es-toolkit"
+import { once, chunk } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../checks.ts"
 import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
@@ -7,37 +7,47 @@ import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
 import type { RecordStore } from "../contracts/recordStore.ts"
 import type { Author, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { StabilizerSettings } from "../contracts/stabilizer.ts"
+import { mapAhead } from "../mapAhead.ts"
+import { countSettled } from "../review/local/findOpenViolations.ts"
+import { isSettled } from "../settledStories.ts"
+import { groupStories, openSlices, readsAll } from "../slicedRun.ts"
+import { createSpool } from "../spool.ts"
 import { describeRules } from "./accessibility.ts"
-import { applyChecks, type UnstableRun } from "./applyChecks.ts"
+import { prepareChecks, type UnstableRun } from "./applyChecks.ts"
+import { captureResults } from "./capturedResults.ts"
 import { compareText, parseKey, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
-import type { PlannedStory } from "./captureStories.ts"
 import { askAgain } from "./externalFiles.ts"
 import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
 import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
-import { isAgreedChange, markKnownUnstable } from "./knownUnstable.ts"
+import { isAgreedChange, findKnownUnstable } from "./knownUnstable.ts"
 import { openLocalCrew } from "./localCrew.ts"
 import { measurePictures } from "./measurePictures.ts"
 import { pickNamedStories } from "./namedStories.ts"
 import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile } from "./siteServer.ts"
+import type { StoryBaseline } from "./storyBaseline.ts"
 import { createBaselineFinder } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 import {
+  hashFile,
   saveCaptures,
   selectStories,
   takeOverResult,
   type DecidedStories,
   type SavedCaptures,
+  captureTables,
   type StorySelection
 } from "./storySelection.ts"
+import type { StoryTrace } from "./storyTrace.ts"
 
-/** How many saved runs to search for unstable stories. Each one is read from disk whole. */
+/** How many saved runs to search for unstable stories. */
 const EARLIER_RUNS = 50
 
-export interface RunOptions {
+export interface RunOptions<Finished = void> {
   project: string
   branch: string
   commit: string
@@ -85,7 +95,7 @@ export interface RunOptions {
    * use the whole processor, that can take longer than the captures. `captures` is what later runs can start from, or
    * null if this run didn't capture every story.
    */
-  onFinish?(run: RunRecord, captures: SavedCaptures | null): Promise<void>
+  onFinish(run: SlicedRun, captures: SavedCaptures | null): Promise<Finished>
 }
 
 export interface RunPlan {
@@ -102,11 +112,10 @@ export interface RunPlan {
 }
 
 /** Captures the stories, compares each one with its baseline, and saves the run. */
-export async function runStorybook(options: RunOptions): Promise<RunRecord> {
+export async function runStorybook<Finished>(options: RunOptions<Finished>): Promise<Finished> {
   const { buildDir, modes, onlyChangedSince: since, onlyStories, part, records, onResult } = options
 
-  const letPass = (results: readonly StoryResult[]) =>
-    applyChecks(results, options.checks ?? DEFAULT_CHECKS, options.unstableRuns)
+  const letPass = prepareChecks(options.checks ?? DEFAULT_CHECKS, options.unstableRuns)
 
   const startedAt = new Date()
   const everyStory = planCaptures(await readStories(buildDir), modes)
@@ -131,7 +140,9 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     }
   }
 
-  const opening = options.farm ? openFarmCrew(options.farm, { ...options, onSent }) : openLocalCrew(options)
+  const opening = options.farm
+    ? openFarmCrew(options.farm, { ...options, onSent, captures: everyStory })
+    : openLocalCrew(options)
 
   const [crew, settings] = await Promise.all([
     opening,
@@ -143,13 +154,18 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
     throw error
   })
 
+  using data = createSpool()
+  const traces = data.table<StoryTrace>()
+  const resultsOnDisk = captureResults()
+
   try {
     const { environment, rendererId } = crew
     const { project, branch, commit } = options
     const scope: BaselineScope = { project, branch, commit, environment }
-    const manifest = await records.loadBaselines(scope)
-    const conditions = { settings, environment, rendererId }
     const share = part ? takePart(wholePlan, part) : wholePlan
+    const checksRemovals = !onlyStories && (!part || part.index === 1)
+    const manifest = await records.loadBaselines(scope, checksRemovals ? undefined : share.map(({ key }) => key))
+    const conditions = { settings, environment, rendererId }
 
     // Each machine decides about its own share only. Another website can answer one of them and not the other.
     const selection: StorySelection =
@@ -166,16 +182,27 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
             askAgain
           })
 
-    // The rest only has stories with an approved picture.
-    const needsPrevious = selection.toCapture.some(({ key }) => !manifest?.entries[key]?.image)
-    const earlier = needsPrevious ? await records.findPreviousBaselines(scope) : []
-    const findBaseline = createBaselineFinder(manifest, earlier)
+    // Only missing pictures need older environments. Keep the chosen look, not every version of each baseline.
+    const missing = selection.toCapture.flatMap(({ key }) => (manifest?.entries[key]?.image ? [] : [key]))
+    const previous = data.table<StoryBaseline>()
 
-    const planStories = (stories: readonly StoryIdentity[]): PlannedStory[] =>
-      stories
-        // Workers change viewport less often when each mode's stories are next to each other.
-        .toSorted((a, b) => compareText(a.mode, b.mode))
-        .map((identity) => ({ identity, known: findBaseline(identity.key) }))
+    for (const keys of chunk(missing, 2000)) {
+      const earlier = await records.findPreviousBaselines(scope, keys)
+
+      if (earlier.length) {
+        const find = createBaselineFinder(manifest, earlier)
+
+        for (const key of keys) {
+          previous.set(key, find(key))
+        }
+      }
+    }
+
+    const current = createBaselineFinder(manifest, [])
+    const findBaseline = (key: string) => previous.get(key) ?? current(key)
+
+    // Workers change viewport less often when each mode's stories are next to each other.
+    const planStories = (stories: readonly StoryIdentity[]) => stories.toSorted((a, b) => compareText(a.mode, b.mode))
 
     /** Says what the run captures, once that is known. */
     const start = ({ toCapture, unaffected }: DecidedStories) => {
@@ -195,32 +222,67 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
 
     const starting = (selection.rest ?? Promise.resolve({ toCapture: [], unaffected: [] })).then(start)
 
+    const { keep } = resultsOnDisk
+    const wanted = new Set<string>()
+
     const captured = await crew.capture(planStories(selection.toCapture), {
+      traces,
+      findBaseline,
       rest: selection.rest && starting.then(({ rest }) => rest),
-      ...(onResult && { onResult: (result) => letPass([result]).forEach((passed) => onResult(passed)) })
+      onResult(result) {
+        keep(result)
+
+        if (isAgreedChange(result.outcome)) {
+          wanted.add(`${result.key} ${result.outcome.visual.baseline}`)
+        }
+
+        onResult?.(letPass(result))
+      }
     })
 
     const { unaffected, workers } = await starting
+    const mark = await findKnownUnstable(wanted, wanted.size ? await records.openRuns(EARLIER_RUNS) : [])
 
-    const needsEarlierRuns = captured.results.some(({ outcome }) => isAgreedChange(outcome))
+    for (const story of unaffected) {
+      keep(takeOverResult(story, since!, findBaseline(story.key)))
+    }
 
-    const results = needsEarlierRuns
-      ? await markKnownUnstable(captured.results, await records.openRuns(EARLIER_RUNS))
-      : captured.results
+    if (checksRemovals) {
+      for (const removed of findRemovedStories(manifest, wholePlan)) {
+        keep(removed)
+      }
+    }
 
-    const others = [
-      ...unaffected.map((story) => takeOverResult(story, since!, findBaseline(story.key))),
-      // Every part knows the whole plan, so one of them can report these for all.
-      ...(!onlyStories && (!part || part.index === 1) ? findRemovedStories(manifest, wholePlan) : [])
-    ]
+    const { compared, batches } = resultsOnDisk.sort(mark)
+    const prepare = (result: StoryResult) => leaveOutDetails(letPass(result))
 
-    const compared = [...results, ...others]
+    const rules = new Set<string>()
+    let settledIssues = 0
 
-    const allResults = letPass(compared)
-      .map(leaveOutDetails)
-      .toSorted((a, b) => compareText(a.key, b.key))
+    for (const results of batches(prepare)) {
+      for (const rule of listPassedRules(results)) {
+        rules.add(rule)
+      }
 
-    const traces = [...captured.traces.values()]
+      for (const group of groupStories({ results })) {
+        if (isSettled(group)) {
+          settledIssues += countSettled(group)
+        }
+      }
+    }
+
+    const externalHosts = new Set<string>()
+    const unreachableHosts = new Set<string>()
+
+    for (const trace of traces.values()) {
+      for (const host of trace.externalHosts) {
+        externalHosts.add(host)
+      }
+
+      for (const host of trace.unreachableHosts) {
+        unreachableHosts.add(host)
+      }
+    }
 
     const run: RunRecord = {
       formatVersion: 1,
@@ -235,55 +297,75 @@ export async function runStorybook(options: RunOptions): Promise<RunRecord> {
       workers,
       environment,
       modes,
-      externalHosts: joinNames(traces.map(({ externalHosts }) => externalHosts)),
-      unreachableHosts: joinNames(traces.map(({ unreachableHosts }) => unreachableHosts)),
+      externalHosts: [...externalHosts].sort(compareText),
+      unreachableHosts: [...unreachableHosts].sort(compareText),
       ...(onlyStories && { onlyStories }),
-      results: allResults,
-      passedRules: await describeRules(listPassedRules(allResults)),
+      results: [],
+      passedRules: await describeRules(rules),
       review: null
     }
 
+    const read = async function* () {
+      for (const results of batches(prepare)) {
+        yield { ...run, results }
+      }
+    }
+
     if (!part) {
-      await records.saveRun({ ...run, ...(await measurePictures(allResults, options.blobs)) })
+      await records.saveRun(
+        { ...run, pictureSizes: {}, missingPictures: [] },
+        mapAhead(read(), async (slice) => ({ ...slice, ...(await measurePictures(slice.results, options.blobs)) }))
+      )
     }
 
     const captures =
       unaffected.length === 0 && !onlyStories
         ? saveCaptures({
             // A later run can have other settings, so it needs to know what the stories really looked like.
-            run: { ...run, results: compared },
+            run: { commit, modes, results: compared() },
             conditions,
             fingerprints: (await readCode()).fingerprints,
             requestedFiles: await readFiles(captured.requestedFiles, buildDir),
-            traces: captured.traces
+            traces,
+            tables: captureTables(data)
           })
         : null
 
-    await options.onFinish?.(run, captures)
+    const slices = openSlices({ head: run, ...readsAll(read, run), countSettledIssues: () => settledIssues })
 
-    return run
+    return await options.onFinish(slices, captures)
   } finally {
-    await crew.close()
+    try {
+      resultsOnDisk.close()
+    } finally {
+      await crew.close()
+    }
   }
 }
 
-function joinNames(lists: readonly (readonly string[])[]): string[] {
-  return [...new Set(lists.flat())].toSorted(compareText)
+async function readFiles(files: ReadonlySet<string>, buildDir: string) {
+  const hashes = new Map<string, string | null>()
+
+  for await (const [file, hash] of mapAhead(
+    files.values(),
+    async (file) => [file, hashFile(await readSiteFile(buildDir, file))] as const
+  )) {
+    hashes.set(file, hash)
+  }
+
+  return hashes
 }
 
-async function readFiles(files: ReadonlySet<string>, buildDir: string): Promise<Map<string, Uint8Array | null>> {
-  return new Map(await Promise.all([...files].map(async (file) => [file, await readSiteFile(buildDir, file)] as const)))
-}
-
-function findRemovedStories(manifest: BaselineManifest | null, plan: readonly StoryIdentity[]): StoryResult[] {
+function* findRemovedStories(manifest: BaselineManifest | null, plan: readonly StoryIdentity[]) {
   const planned = new Set(plan.map(({ key }) => key))
 
-  return Object.entries(manifest?.entries ?? {})
-    .filter(([key]) => !planned.has(key))
-    .map(([key, baseline]) => {
-      const { storyId, mode } = parseKey(key)
+  const entries = manifest?.entries ?? {}
 
-      return {
+  for (const key in entries) {
+    if (Object.hasOwn(entries, key) && !planned.has(key)) {
+      const baseline = entries[key]!
+      const { storyId, mode } = parseKey(key)
+      yield {
         key,
         storyId,
         title: storyId,
@@ -296,6 +378,7 @@ function findRemovedStories(manifest: BaselineManifest | null, plan: readonly St
         acceptedViolations: baseline.violations,
         outcome: { status: "removed" },
         decisions: { image: null, violations: null }
-      }
-    })
+      } satisfies StoryResult
+    }
+  }
 }

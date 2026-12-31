@@ -4,7 +4,14 @@ import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
 import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { planCaptures } from "./capturePlan.ts"
-import { joinSavedCaptures, saveCaptures, selectStories, takeOverResult, type SavedCaptures } from "./storySelection.ts"
+import {
+  hashFile,
+  joinSavedCaptures,
+  saveCaptures,
+  selectStories,
+  takeOverResult,
+  type SavedCaptures
+} from "./storySelection.ts"
 import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
 
 const { environment, modes } = createRun([])
@@ -68,10 +75,11 @@ function save(results: readonly StoryResult[], stories: Record<string, string>):
   ])
 
   const saved = saveCaptures({
+    tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
     run: { ...createRun(results), commit: "abc" },
     conditions,
     fingerprints: fingerprintsOf(stories),
-    requestedFiles,
+    requestedFiles: new Map([...requestedFiles].map(([file, bytes]) => [file, hashFile(bytes)])),
     traces: traceStories(results)
   })
 
@@ -237,7 +245,7 @@ describe("saveCaptures", () => {
       { stable: "1", lost: "2", unstable: "3", unchecked: "4", failed: "5" }
     )
 
-    expect(Object.keys(stories)).toEqual(["stable/default"])
+    expect([...stories.keys()]).toEqual(["stable/default"])
   })
 
   it("leaves out every story when nobody knows who asked for a script", () => {
@@ -247,14 +255,15 @@ describe("saveCaptures", () => {
       traces.set("card/default", { ...traces.get("card/default")!, files: seenFiles })
 
       const saved = saveCaptures({
+        tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
         run: createRun(results),
         conditions,
         fingerprints: { ...fingerprintsOf(before), expects: (_storyId, file) => file !== "worker.js" },
-        requestedFiles: new Map([["worker.js", bytes("work()")]]),
+        requestedFiles: new Map([["worker.js", hashFile(bytes("work()"))]]),
         traces
       })
 
-      return Object.keys(saved!.stories)
+      return [...saved!.stories.keys()]
     }
 
     expect(saveWith(["worker.js"])).toEqual(["button/default"])
@@ -268,9 +277,21 @@ describe("saveCaptures", () => {
       traces: traceStories([])
     }
 
-    expect(saveCaptures({ ...options, conditions, fingerprints: null })).toBeNull()
     expect(
-      saveCaptures({ ...options, conditions: { ...conditions, rendererId: null }, fingerprints: fingerprintsOf({}) })
+      saveCaptures({
+        tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
+        ...options,
+        conditions,
+        fingerprints: null
+      })
+    ).toBeNull()
+    expect(
+      saveCaptures({
+        tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
+        ...options,
+        conditions: { ...conditions, rendererId: null },
+        fingerprints: fingerprintsOf({})
+      })
     ).toBeNull()
   })
 })
@@ -303,14 +324,27 @@ it("takes over a result with the violations that count as new today", () => {
 
 describe("joinSavedCaptures", () => {
   const button = save([resultOf("button"), resultOf("online")], { ...before, online: "online" })
-  const card = { ...save([resultOf("card")], before), requestedFiles: { "photo.png": "hash" }, externalAnswers: {} }
+
+  const card = {
+    ...save([resultOf("card")], before),
+    requestedFiles: new Map([["photo.png", "hash"]]),
+    externalAnswers: new Map()
+  }
 
   it("keeps the stories and files of every machine", () => {
     const joined = joinSavedCaptures([button, card])
 
-    expect(Object.keys(joined?.stories ?? {})).toEqual(["button/default", "online/default", "card/default"])
-    expect(Object.keys(joined?.requestedFiles ?? {})).toEqual(["logo.svg", "missing.svg", "photo.png"])
-    expect(Object.values(joined?.externalAnswers ?? {})).toEqual([font])
+    expect(Array.from(joined!.stories.entries(), ([key]) => key)).toEqual([
+      "button/default",
+      "online/default",
+      "card/default"
+    ])
+    expect(Array.from(joined!.requestedFiles.entries(), ([file]) => file)).toEqual([
+      "logo.svg",
+      "missing.svg",
+      "photo.png"
+    ])
+    expect(Array.from(joined!.externalAnswers.entries(), ([, answer]) => answer)).toEqual([font])
   })
 
   it("keeps nothing when a machine kept nothing, or used another image", () => {
@@ -318,4 +352,23 @@ describe("joinSavedCaptures", () => {
     expect(joinSavedCaptures([button, { ...card, rendererId: "image-2" }])).toBeNull()
     expect(joinSavedCaptures([])).toBeNull()
   })
+})
+
+it("keeps late answers with their original story and releases finished traces", () => {
+  const traces = new Map<string, StoryTrace>()
+  const log = createTraceLog((key, trace) => traces.set(key, trace))
+  const answer = log.addExternalRequest("online", "fonts.example")
+  log.addFile("online", "button.js")
+  log.finish("online")
+  log.addFile("other", "card.js")
+  answer([font])
+  log.finish("other")
+  expect(log.read("online").files).toEqual([])
+  log.addExternalRequest("lost", "fonts.example")
+  log.finish("lost")
+  log.flush()
+  expect(traces.get("online")?.files).toEqual(["button.js"])
+  expect(Object.values(traces.get("online")?.externalAnswers ?? {})).toEqual([font])
+  expect(traces.get("other")?.files).toEqual(["card.js"])
+  expect(traces.get("lost")?.externalAnswers).toBeNull()
 })

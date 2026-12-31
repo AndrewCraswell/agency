@@ -72,6 +72,7 @@
     "./review/*": "./src/review/*.ts",
     "./reviewAddress": "./src/reviewAddress.ts",
     "./slicedRun": "./src/slicedRun.ts",
+    "./spool": "./src/spool.ts",
     "./story": "./src/story.ts",
     "./unchangedResults": "./src/unchangedResults.ts"
   },
@@ -120,6 +121,7 @@
     "@rolldown/plugin-babel": "^0.2.3",
     "@storybook/react-vite": "11.1.0",
     "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-virtual": "^3.15.5",
     "@types/node": "catalog:",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.17",
@@ -137,9 +139,9 @@
     "storybook": "11.1.0",
     "typescript": "catalog:",
     "vite": "catalog:",
+    "vite-plus": "catalog:",
     "vitest": "catalog:",
-    "zustand": "~5.1.0",
-    "vite-plus": "catalog:"
+    "zustand": "~5.1.0"
   },
   "publishConfig": {
     "access": "public",

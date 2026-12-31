@@ -127,18 +127,21 @@ const fullPart = {
     environment,
     rendererId: "image-1",
     shared: "shared",
-    requestedFiles: { "logo.svg": null },
-    externalAnswers: { font: { url: "https://fonts.example/a", request: { accept: "*/*" }, hash: "font" } },
-    stories: {
-      "button--primary/default": {
-        fingerprint: "button",
-        image,
-        externalAnswers: ["font"],
-        content: null,
-        ignored,
-        accessibility: { status: "checked", reused: false, strict: false, violations: [violation] }
-      }
-    }
+    requestedFiles: [["logo.svg", null]],
+    externalAnswers: [["font", { url: "https://fonts.example/a", request: { accept: "*/*" }, hash: "font" }]],
+    stories: [
+      [
+        "button--primary/default",
+        {
+          fingerprint: "button",
+          image,
+          externalAnswers: ["font"],
+          content: null,
+          ignored,
+          accessibility: { status: "checked", reused: false, strict: false, violations: [violation] }
+        }
+      ]
+    ]
   }
 }
 

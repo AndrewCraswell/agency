@@ -320,12 +320,18 @@ each thing it loads or does. Two sources exist: `createLocalSource` reads the ru
 - **A review can load in parts.** The server sends the counts of a run, up to 200 lines of its list, what a search finds, or
   a single story. It reads the short lines for that, and the results of only the stories that it shows. A group of the list
   is `attention`, `change`, `flaky`, `known`, or `done`, and `storyGroups.ts` has the rules for them. The list knows nothing
-  about comments, so a story that only a comment holds up stays in its group. The app's own pages still load a whole run.
+  about comments, so a story that only a comment holds up stays in its group. Short reviews fit on one page. Longer ones
+  load one story at a time.
+  The list fetches nearby pages as you scroll. Use "Find a change" to search every story. The browser’s own search
+  only sees the pages on screen and the ones close by. Approved and rejected stories follow the order of the list.
+  Library and Accessibility also request pages. Sorting and filtering apply before the server selects a page.
+  In a paged Library, screen readers announce the page number with each group so you can tell repeated groups apart.
 - **Approving everything covers only what someone could see.** The counts come with a name for that version of the run.
   `readyDecisions.ts` compares the lines of that version with the ones of today, and leaves open what became ready since. It
   stops with a message when a newer run has replaced this one, when someone captured this one again, or when more than
-  1,000 stories became ready since. A screenshot whose last issue the same review ignores needs a verdict of its own. The approval is a rule and not a
-  list of screenshots, so it doesn't grow with the run. Before it saves, it looks for the approved picture of each change,
+  1,000 stories became ready since. A screenshot whose last issue the same review ignores needs a verdict of its own.
+  The approval is a rule with individual exceptions, so it doesn't grow with the run. Before it saves, it looks for the
+  approved picture of each change,
   because nobody could compare a change without it. A change whose picture is gone stays open.
 - **The app doesn't claim that changes belong together.** Two pictures can change alike for different reasons, and Refracto
   only sees the pictures. So it never offers to approve "the same change" elsewhere.
@@ -522,8 +528,24 @@ and writes one sorted file to disk. Only a run that passed those checks is saved
 the summary all come from that file, a few hundred results at a time. A summary counts every story to review, but only names
 the 100 most urgent ones. The comment on a pull request shows 23 of them at most.
 
-`refracto ci merge` still has the whole run in memory at the end, because it prints what changed. It also joins what each
-machine keeps for `--only-changed`.
+During capture, each result goes into a small buffer. When it fills, Refracto writes the contents to a private temporary
+file. It sorts the locations by key so that the modes of a story stay together when saving, reporting and writing a part.
+The same temporary file mechanism stores values by key. Capture uses it for traces, earlier pictures and the stories in
+the `--only-changed` cache. The cache and CI parts store stories, requested files and external responses as lists of
+key and value pairs. Refracto checks each entry as it arrives. An unreadable cache causes a full capture. Machines in
+one CI run should use the same version.
+
+Workers look up a story’s baseline when they take it. A farm gets its tasks in batches. A full run needs the current
+baselines to find removed stories. The plan, keys, current baselines and shared file and host information still grow
+with the project.
+
+`refracto run`, `refracto ci merge` and local `refracto status` read the results in slices. The CLI keeps counts and short
+lists for logs. For JSON and long status lists it sorts file locations, so a failure on the last page still appears first.
+It removes the temporary files when the command finishes or reports an error.
+
+Interactive `refracto review` reads the changed pages to put the questions in order. It keeps references to the original
+stories so going back still works after a decision. It reads each story on demand and keeps at most the current, previous
+and next views. Each decision updates the saved run. The final counts include decisions made elsewhere during the review.
 
 Keeping the small baseline files in git gives each branch its own baselines, and merging a branch merges its approvals. Two
 branches conflict only when they change the same story of a component or neighboring lines. An approval reads and writes the
@@ -980,7 +1002,7 @@ commit they belong to, and every run gets a new ID, so none can replace another.
 refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
 the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can
 still be reviewed. The dashboard shows the new field's data once that pull request is merged. A run of more than
-1,000,000 characters is refused too, because the review still sends all changes of a run to the browser at once. That is
+1,000,000 characters is refused too, by the limit for runs from forks. That is
 enough for about 1,250 stories. What the parts only have for joining them doesn't count. A fork's Storybook is code and not data, so it
 [isn't published](#publishing-the-storybook).
 

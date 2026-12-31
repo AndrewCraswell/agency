@@ -1,13 +1,12 @@
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
-import { describeEnvironmentChange } from "@better-apps/refracto/engine/environmentChange"
 import { listNewViolations, needsReview } from "@better-apps/refracto/engine/gate"
 import { findComparison } from "@better-apps/refracto/review/local/describeChanges"
 import { findLooks } from "@better-apps/refracto/review/local/findPictures"
 import { exportPicture, pictureFolder } from "./exportPicture.ts"
 import { measureDifference } from "./measureDifference.ts"
 import { readPictures } from "./readPictures.ts"
-import type { ReviewStep } from "./review.ts"
+import type { ReviewStep } from "./reviewQueue.ts"
 import type { IssuesStep, MatchingStep, PictureStep } from "./screens/drawReview.ts"
 import { viewIssues } from "./viewIssues.ts"
 import { firstLine, readPicture } from "./viewRun.ts"
@@ -24,7 +23,7 @@ export async function viewStep(
     case "violations":
       return viewNewIssues(run, step.results, blobs)
     case "matching":
-      return { kind: "matching", stories: step.results.length, note: describeEnvironmentChange(run) }
+      return { kind: "matching", stories: step.keys.length, note: step.note }
   }
 }
 

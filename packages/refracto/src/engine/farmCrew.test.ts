@@ -31,6 +31,7 @@ it("says what the farm has only once the farm has it, so that other work doesn't
   const buildDir = await createFakeStorybook({ button: "" })
 
   const crew = await openFarmCrew(farm, {
+    captures: [],
     buildDir,
     projectDir: buildDir,
     modes: { default: { viewport: { width: 400, height: 300 } } },
@@ -40,7 +41,14 @@ it("says what the farm has only once the farm has it, so that other work doesn't
     onSent: (what) => events.push(`Says ${what}.`)
   })
 
-  await crew.capture([], { rest: null })
+  await crew.capture([], {
+    rest: null,
+    traces: new Map(),
+    findBaseline: () => {
+      throw new Error("No stories")
+    },
+    onResult: () => undefined
+  })
 
   expect(events).toEqual([
     "The farm has the storybook.",

@@ -61,6 +61,34 @@ export const storySearchSchema = z
   .object({ ...partFields, group: z.enum(REVIEW_GROUPS).optional(), text: z.string().default("") })
   .refine(({ from, group }) => from === 0 || group !== undefined, "Only one group at a time has a second page.")
 
+export const reviewListSchema = z.object({
+  ...partFields,
+  group: z.enum(REVIEW_GROUPS).optional(),
+  text: z.string().default(""),
+  approveAll: z.boolean().optional(),
+  verdict: z.enum(["approved", "rejected"]).optional(),
+  brokenOnly: z.boolean().optional(),
+  locate: z.string().optional(),
+  edits: z
+    .record(
+      z.string(),
+      z.object({
+        group: z.enum(REVIEW_GROUPS),
+        verdict: z.enum(["approved", "rejected"]).nullable(),
+        ready: z.array(z.string()),
+        waiting: z.array(z.string()),
+        block: z
+          .object({
+            label: z.string(),
+            reason: z.string(),
+            tab: z.enum(["tests", "comments", "visual", "accessibility"])
+          })
+          .nullable()
+      })
+    )
+    .optional()
+})
+
 export const submissionSchema = z.object({
   verdicts: z.record(z.string(), z.record(z.string(), z.enum(["approved", "rejected"]))),
   acceptedIssues: z.record(z.string(), z.record(z.string(), z.string())),

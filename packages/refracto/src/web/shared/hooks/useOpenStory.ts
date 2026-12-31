@@ -1,7 +1,7 @@
 import { skipToken } from "@reduxjs/toolkit/query/react"
 import type { RunStorybook, Shot } from "../../../review/model.ts"
 import { remainingFeatures } from "../../../review/notImplemented.ts"
-import { useGetProjectQuery, useGetRunQuery } from "../api/reviewApi.ts"
+import { useGetProjectQuery, useGetOverviewQuery } from "../api/reviewApi.ts"
 import { useNotify } from "./useNotify.tsx"
 import { useSetting } from "./useSetting.ts"
 
@@ -25,7 +25,7 @@ export type StoryLocation = Pick<Shot, "file" | "storyId">
  */
 export function useOpenStory(runId?: string) {
   const { data: project } = useGetProjectQuery()
-  const { currentData: run } = useGetRunQuery(runId ?? skipToken)
+  const { currentData: run } = useGetOverviewQuery(runId ?? skipToken)
   const [editor] = useSetting("editor")
   const [folder] = useSetting("folder")
   const notify = useNotify()

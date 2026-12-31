@@ -1,5 +1,6 @@
 import { Navigate, useParams } from "@tanstack/react-router"
 import { parseAsString, useQueryState } from "nuqs"
+import { Activity, useState } from "react"
 import { leadShot } from "../../../../../review/leadShot.ts"
 import type { RunDetails } from "../../../../../review/model.ts"
 import { showsFirstPictures } from "../../FirstPicturesPage/FirstPicturesPage.utils.ts"
@@ -22,6 +23,16 @@ export function RunBody({ run, onFinished }: RunBodyProps) {
   const { changeId } = useParams({ strict: false })
   const [mode] = useQueryState("mode", parseAsString)
 
+  // Keep the search and selection mounted between stories. Hidden comparisons have no active shortcuts.
+  const [previous, setPrevious] = useState<RunDetails>()
+
+  if (run?.overview && run.changes[0] !== previous?.changes[0]) {
+    setPrevious(run)
+  }
+
+  const pending = !run
+  run ??= previous
+
   if (!run) {
     return <RunSkeleton />
   }
@@ -43,11 +54,16 @@ export function RunBody({ run, onFinished }: RunBodyProps) {
     return <Navigate replace to="/runs/$runId/first-pictures" params={{ runId: run.id }} />
   }
 
-  const change = run.changes.find(({ id }) => id === changeId)
+  const change = pending ? run.changes[0] : run.changes.find(({ id }) => id === changeId)
   const shot = change && (change.shots.find(({ id }) => id === mode) ?? leadShot(change))
 
   return change && shot ? (
-    <Compare run={run} change={change} shot={shot} onFinished={onFinished} />
+    <>
+      <Activity mode={pending ? "hidden" : "visible"}>
+        <Compare run={run} change={change} shot={shot} onFinished={onFinished} />
+      </Activity>
+      {pending && <RunSkeleton />}
+    </>
   ) : (
     <OpenFirstChange run={run} />
   )

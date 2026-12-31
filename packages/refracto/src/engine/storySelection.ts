@@ -5,8 +5,10 @@ import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { AccessibilityResult, Box, RunRecord, StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { FingerprintResult, StoryFingerprints } from "../contracts/storyFingerprints.ts"
 import { hashBytes } from "../hash.ts"
+import { mapAhead } from "../mapAhead.ts"
+import type { Table, Spool } from "../spool.ts"
 import { markNewViolations } from "./accessibility.ts"
-import { findSameAnswers, type ExternalAnswer, type ExternalAnswers } from "./externalFiles.ts"
+import { findSameAnswers, type ExternalAnswer } from "./externalFiles.ts"
 import { leaveOutPasses } from "./reviewDetails.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
 import type { StoryTrace } from "./storyTrace.ts"
@@ -20,19 +22,35 @@ export interface CaptureConditions {
 }
 
 /** What a run that captured every story leaves behind, so that later runs only have to capture what has changed. */
-export interface SavedCaptures {
+export interface CaptureHeader {
   commit: string
   settings: string
   environment: CaptureEnvironment
   rendererId: string
   /** The fingerprint of what every story loads. */
   shared: string
-  /** The files that stories asked for and no fingerprint covers, by path. Null for a file that wasn't there. */
-  requestedFiles: Readonly<Record<string, string | null>>
-  /** What other hosts sent to any of the stories. */
-  externalAnswers: ExternalAnswers
-  /** By story and mode. Leaves out the ones that every run has to capture, such as an unstable story. */
-  stories: Readonly<Record<string, SavedStory>>
+}
+
+export interface CaptureTables {
+  requestedFiles: Table<string | null>
+  externalAnswers: Table<ExternalAnswer>
+  stories: Table<SavedStory>
+}
+
+export function captureTables(spool: Spool): CaptureTables {
+  return {
+    requestedFiles: spool.table<string | null>(),
+    externalAnswers: spool.table<ExternalAnswer>(),
+    stories: spool.table<SavedStory>()
+  }
+}
+
+export type SavedCaptures = CaptureHeader & CaptureTables
+
+export type CaptureFile = CaptureHeader & {
+  requestedFiles: [string, string | null][]
+  externalAnswers: [string, ExternalAnswer][]
+  stories: [string, SavedStory][]
 }
 
 export interface SavedStory {
@@ -106,44 +124,53 @@ export async function selectStories(options: {
     return captureAll("something that all of them load changed")
   }
 
-  const requested = await Promise.all(
-    Object.entries(since.requestedFiles).map(async ([file, hash]) => ({
-      file,
-      isSame: hashFile(await readFile(file)) === hash
-    }))
-  )
-
-  const changedFile = requested.find(({ isSame }) => !isSame)?.file
-
-  if (changedFile !== undefined) {
-    return captureAll(`${changedFile} changed, and it can be part of any story`)
+  for await (const changed of mapAhead(since.requestedFiles.entries(), async ([file, hash]) =>
+    hashFile(await readFile(file)) === hash ? null : file
+  )) {
+    if (changed !== null) {
+      return captureAll(`${changed} changed, and it can be part of any story`)
+    }
   }
 
-  const loadsTheSame = ({ key, storyId, mode }: StoryIdentity) => {
-    const saved = since.stories[key]
+  const toCapture: StoryIdentity[] = []
+  const unaffected: StoryIdentity[] = []
+  const undecided: StoryIdentity[] = []
+  const names = new Set<string>()
+
+  for (const story of plan) {
+    const { key, storyId, mode } = story
+    const saved = since.stories.get(key)
     const approved = manifest?.entries[key]
 
-    return (
-      saved !== undefined &&
-      saved.fingerprint === fingerprintCapture(fingerprints, storyId, modes[mode]) &&
-      saved.image === approved?.image &&
-      !approved.flaky
+    if (
+      !saved ||
+      saved.image !== approved?.image ||
+      approved.flaky ||
+      saved.fingerprint !== fingerprintCapture(fingerprints, storyId, modes[mode])
+    ) {
+      toCapture.push(story)
+    } else if (saved.externalAnswers.length) {
+      undecided.push(story)
+
+      for (const name of saved.externalAnswers) {
+        names.add(name)
+      }
+    } else {
+      unaffected.push(story)
+    }
+  }
+
+  const askWebsites = async () => {
+    const same = await findSameAnswers(names, since.externalAnswers, askAgain)
+
+    const [unchanged, changed] = partition(undecided, ({ key }) =>
+      since.stories.get(key)!.externalAnswers.every((name) => same.has(name))
     )
+
+    return { unaffected: unchanged, toCapture: changed }
   }
 
-  const answersTo = ({ key }: StoryIdentity) => since.stories[key]!.externalAnswers
-
-  const askWebsites = async (stories: readonly StoryIdentity[]): Promise<DecidedStories> => {
-    const same = await findSameAnswers(stories.flatMap(answersTo), since.externalAnswers, askAgain)
-    const [unaffected, toCapture] = partition(stories, (story) => answersTo(story).every((name) => same.has(name)))
-
-    return { toCapture, unaffected }
-  }
-
-  const [candidates, toCapture] = partition(plan, loadsTheSame)
-  const [unaffected, undecided] = partition(candidates, (story) => answersTo(story).length === 0)
-
-  return { toCapture, unaffected, reason: null, rest: undecided.length > 0 ? askWebsites(undecided) : null }
+  return { toCapture, unaffected, reason: null, rest: undecided.length ? askWebsites() : null }
 }
 
 /** Gives a story the result of the run that it hasn't changed since. */
@@ -152,7 +179,7 @@ export function takeOverResult(
   { commit, stories }: SavedCaptures,
   { baseline, acceptedViolations }: StoryBaseline
 ): StoryResult {
-  const { image, content, ignored, accessibility, viewport } = stories[identity.key]!
+  const { image, content, ignored, accessibility, viewport } = stories.get(identity.key)!
 
   return {
     ...identity,
@@ -182,22 +209,36 @@ export function takeOverResult(
 
 /** Keeps what later runs need. Returns null when they couldn't be certain of it. */
 export function saveCaptures(options: {
-  run: RunRecord
+  run: Pick<RunRecord, "commit" | "modes"> & { results: Iterable<StoryResult> }
   conditions: CaptureConditions
   fingerprints: StoryFingerprints | null
-  /** Every file that a story asked for, by path. Null for a file that isn't there. */
-  requestedFiles: ReadonlyMap<string, Uint8Array | null>
+  /** The hash of each file a story asked for, by path. Null for a file that isn't there. */
+  requestedFiles: ReadonlyMap<string, string | null>
   /** What each captured story loaded, by its key. */
-  traces: ReadonlyMap<string, StoryTrace>
+  traces: Pick<Table<StoryTrace>, "get" | "values">
+  tables: CaptureTables
 }): SavedCaptures | null {
-  const { run, conditions, fingerprints, requestedFiles, traces } = options
+  const { run, conditions, fingerprints, requestedFiles, traces, tables } = options
   const { settings, environment, rendererId } = conditions
 
   if (!fingerprints || rendererId === null) {
     return null
   }
 
-  const seenFiles = new Set([...traces.values()].flatMap(({ files }) => files))
+  const seenFiles = new Set<string>()
+
+  for (const trace of traces.values()) {
+    for (const file of trace.files) {
+      seenFiles.add(file)
+    }
+
+    for (const [name, answer] of Object.entries(trace.externalAnswers ?? {})) {
+      if (!tables.externalAnswers.has(name)) {
+        tables.externalAnswers.set(name, answer)
+      }
+    }
+  }
+
   const storyIds = [...fingerprints.stories.keys()]
 
   // A page doesn't report the script of a service worker. When no story should ask for such a file, any of them can depend
@@ -206,52 +247,58 @@ export function saveCaptures(options: {
     (file) => !seenFiles.has(file) && !storyIds.some((storyId) => fingerprints.expects(storyId, file))
   )
 
-  const stories = run.results.flatMap(({ key, storyId, mode, viewport, outcome }): [string, SavedStory][] => {
+  for (const { key, storyId, mode, viewport, outcome } of run.results) {
     const fingerprint = fingerprintCapture(fingerprints, storyId, run.modes[mode])
     const { externalAnswers = null, files = [] } = traces.get(key) ?? {}
     // It asked for a file that nobody expected it to, so its fingerprint isn't complete.
     const isSurprising = hasUnknownFile || files.some((file) => !fingerprints.expects(storyId, file))
 
     if (outcome.status !== "captured" || fingerprint === null || !externalAnswers || isSurprising) {
-      return []
+      continue
     }
 
     const { visual, content, ignored, accessibility } = outcome
 
-    return visual.unstable || accessibility.status === "failed"
-      ? []
-      : [
-          [
-            key,
-            {
-              fingerprint,
-              image: visual.image,
-              externalAnswers: Object.keys(externalAnswers),
-              content,
-              ...(viewport && { viewport }),
-              ...(ignored && { ignored }),
-              accessibility: leaveOutPasses(accessibility)
-            }
-          ]
-        ]
-  })
+    if (visual.unstable || accessibility.status === "failed") {
+      continue
+    }
 
-  const files = [...requestedFiles].filter(([file]) => !fingerprints.covers(file))
+    tables.stories.set(key, {
+      fingerprint,
+      image: visual.image,
+      externalAnswers: Object.keys(externalAnswers),
+      content,
+      ...(viewport && { viewport }),
+      ...(ignored && { ignored }),
+      accessibility: leaveOutPasses(accessibility)
+    })
+  }
 
+  for (const [file, hash] of requestedFiles) {
+    if (!fingerprints.covers(file)) {
+      tables.requestedFiles.set(file, hash)
+    }
+  }
+
+  return { commit: run.commit, settings, environment, rendererId, shared: fingerprints.shared, ...tables }
+}
+
+export type CapturesToWrite = CaptureHeader & {
+  [Key in keyof CaptureTables]: Pick<CaptureTables[Key], "entries">
+}
+
+function concatenate<Value>(parts: readonly Table<Value>[]) {
   return {
-    commit: run.commit,
-    settings,
-    environment,
-    rendererId,
-    shared: fingerprints.shared,
-    requestedFiles: Object.fromEntries(files.map(([file, bytes]) => [file, hashFile(bytes)])),
-    externalAnswers: Object.assign({}, ...[...traces.values()].map((trace) => trace.externalAnswers)),
-    stories: Object.fromEntries(stories)
+    *entries() {
+      for (const part of parts) {
+        yield* part.entries()
+      }
+    }
   }
 }
 
 /** Joins what several machines kept of the same run. Returns null if any of them couldn't, or if they don't agree. */
-export function joinSavedCaptures(parts: readonly (SavedCaptures | null)[]): SavedCaptures | null {
+export function joinSavedCaptures(parts: readonly (SavedCaptures | null)[]): CapturesToWrite | null {
   const saved = parts.filter((part) => part !== null)
   const [first] = saved
   const agree = (read: (part: SavedCaptures) => string) => new Set(saved.map(read)).size === 1
@@ -262,9 +309,9 @@ export function joinSavedCaptures(parts: readonly (SavedCaptures | null)[]): Sav
     agree(({ rendererId }) => rendererId)
     ? {
         ...first,
-        requestedFiles: Object.assign({}, ...saved.map(({ requestedFiles }) => requestedFiles)),
-        externalAnswers: Object.assign({}, ...saved.map(({ externalAnswers }) => externalAnswers)),
-        stories: Object.assign({}, ...saved.map(({ stories }) => stories))
+        requestedFiles: concatenate(saved.map((part) => part.requestedFiles)),
+        externalAnswers: concatenate(saved.map((part) => part.externalAnswers)),
+        stories: concatenate(saved.map((part) => part.stories))
       }
     : null
 }
@@ -279,6 +326,6 @@ function fingerprintCapture(
   return story === undefined || mode === undefined ? null : hashBytes(JSON.stringify([story, mode]))
 }
 
-function hashFile(bytes: Uint8Array | null): string | null {
+export function hashFile(bytes: Uint8Array | null): string | null {
   return bytes && hashBytes(bytes)
 }

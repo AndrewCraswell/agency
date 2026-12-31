@@ -213,7 +213,9 @@ function listStoriesToReview(results: readonly StoryResult[]): StoryToReview[] {
   })
 }
 
-function orderByUrgency(stories: readonly StoryToReview[]): StoryToReview[] {
+export function orderByUrgency<Item extends Pick<StoryToReview, "reasons" | "difference">>(
+  stories: readonly Item[]
+): Item[] {
   const urgency = REASONS.map(([reason]) => reason)
 
   return orderBy(

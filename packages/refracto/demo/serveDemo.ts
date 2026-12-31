@@ -10,7 +10,7 @@ export function serveDemo(): Plugin {
   return {
     name: "refracto-demo",
     configureServer(server) {
-      const source = createDemoSource()
+      const source = createDemoSource({ isCrowded: server.config.mode === "crowded" })
       const signIn = createDemoSignIn(ADA_ACCOUNT)
       const readSource = (request: Request) => handleReviewRequest(source, request)
       server.middlewares.use((request, response, next) => {

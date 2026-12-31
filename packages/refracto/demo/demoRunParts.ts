@@ -10,6 +10,7 @@ import type {
   StoryRow,
   StorySearch
 } from "../src/review/model.ts"
+import { groupPages, projectRow } from "../src/review/projectRow.ts"
 import type { ReviewSource } from "../src/review/source.ts"
 import { findBlock, groupOf, REVIEW_GROUPS, verdictOf, type ReviewGroupId } from "../src/review/storyGroups.ts"
 import { isShotWaiting, listScreenshots, NO_DECISIONS } from "../src/review/verdicts.ts"
@@ -89,6 +90,10 @@ function describeOverview(run: RunDetails): RunOverview {
   return {
     ...omit(run, ["changes", "isFirst", "notCaptured", "preview"]),
     groups: countGroups(run.changes.map(describeRow)),
+    allFailedToLoad: waiting.every((item) => !item.shot.hasFailed || item.change.failure !== null),
+    failedStoryCount: new Set(waiting.filter((item) => item.shot.hasFailed).map((item) => item.change.id)).size,
+    failedCount: tabs.tests ?? 0,
+    waitingCount: waiting.length,
     readyCount: tabs.ready ?? 0,
     heldByIssuesCount: tabs.accessibility ?? 0,
     seen: "all demo",
@@ -100,19 +105,56 @@ function describeOverview(run: RunDetails): RunOverview {
   }
 }
 
-function listStories(run: RunDetails, { count, from, group, text }: StorySearch): FoundStories {
+function listStories(run: RunDetails, search: StorySearch): FoundStories {
+  const { count, from, group, text } = search
   const wanted = text.trim().toLowerCase()
 
   const rows = run.changes
-    .map(describeRow)
+    .filter(
+      (change) =>
+        !search.brokenOnly ||
+        change.shots.some((shot) => shot.hasFailed) ||
+        change.issues.some((issue) => !issue.canAccept && Object.values(issue.states).includes("new"))
+    )
+    .map((change) => {
+      const row = describeRow(change)
+
+      return {
+        ...row,
+        ...projectRow(
+          row.id,
+          row,
+          search,
+          change.shots.some((shot) => shot.verdict === "rejected")
+        )
+      }
+    })
+    .filter((row) => !search.verdict || search.verdict === row.verdict)
     .filter(({ subtitle, title }) => `${title} ${subtitle}`.toLowerCase().includes(wanted))
 
+  const layout = groupPages()
+  const counts = new Map<ReviewGroupId, number>()
+
+  for (const row of rows) {
+    const index = counts.get(row.group) ?? 0
+    layout.add(row.group, row.title, index)
+    counts.set(row.group, index + 1)
+  }
+
   return {
+    pages: layout.pages,
+    position: locate(rows, search.locate),
     groups: countGroups(rows),
     stories: REVIEW_GROUPS.filter((id) => !group || group === id)
       .flatMap((id) => rows.filter((row) => row.group === id))
       .slice(from, from + count)
   }
+}
+
+function locate(rows: readonly StoryRow[], id: string | undefined) {
+  const found = rows.find((row) => row.id === id)
+
+  return found && { group: found.group, index: rows.filter((row) => row.group === found.group).indexOf(found) }
 }
 
 function countGroups(rows: readonly StoryRow[]): Readonly<Record<ReviewGroupId, number>> {

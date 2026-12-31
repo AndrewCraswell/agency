@@ -1,21 +1,16 @@
 import path from "node:path"
 import { CommandError } from "@better-apps/refracto/commandError"
-import type { ImageComparison, RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
-import {
-  checkBranch,
-  findPreviousComparison,
-  saveDecisions,
-  type ReviewDecision
-} from "@better-apps/refracto/engine/decisions"
-import { needsReview, summarizeRun, type ReviewPart } from "@better-apps/refracto/engine/gate"
+import type { RunRecord } from "@better-apps/refracto/contracts/runRecord"
+import type { SlicedRun } from "@better-apps/refracto/contracts/slicedRun"
+import { checkBranch, saveDecisions, type ReviewDecision } from "@better-apps/refracto/engine/decisions"
 import { readGitDetails } from "@better-apps/refracto/project/processes"
 import { IGNORE_REASONS } from "@better-apps/refracto/review/ignoreReasons"
-import { joinRun } from "@better-apps/refracto/slicedRun"
-import { loadLatestRun } from "./decide.ts"
+import { headOf } from "@better-apps/refracto/slicedRun"
 import { ignoreNewIssues, rejectNewIssues } from "./issues.ts"
 import { openFile } from "./openExternally.ts"
-import { loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
+import { openLatestRun, loadProjectConfig, type ResolvedConfig } from "./openProject.ts"
 import { findTextStream, print } from "./output.ts"
+import { reviewQueue, reviewStanding, type ReviewStep, type ReviewQueue } from "./reviewQueue.ts"
 import { layOutReview, type IssueScroll, type ReviewView, type StepDecision } from "./screens/drawReview.ts"
 import { drawReviewEnd, type ReviewEndView } from "./screens/drawReviewEnd.ts"
 import { openKeyboard, type Keyboard } from "./terminal/keyboard.ts"
@@ -23,25 +18,6 @@ import { openScreen } from "./terminal/openScreen.ts"
 import { readSize, readTerminal } from "./terminal/readTerminal.ts"
 import { viewStep } from "./viewReviewStep.ts"
 import { describeOrigin, firstLine } from "./viewRun.ts"
-
-interface ImageStep {
-  part: "image"
-  result: StoryResult
-}
-
-/** Ignoring an issue is about the whole story, so one question covers every mode that has new ones. */
-interface IssuesStep {
-  part: "violations"
-  results: readonly StoryResult[]
-}
-
-/** After a browser upgrade, nobody has to look at the stories that look the same as before. */
-interface MatchingStep {
-  part: "matching"
-  results: readonly StoryResult[]
-}
-
-export type ReviewStep = ImageStep | IssuesStep | MatchingStep
 
 /** What someone decided about a step. */
 interface Choice {
@@ -60,21 +36,23 @@ export async function review({ json = false }: { json?: boolean }): Promise<numb
   }
 
   const config = await loadProjectConfig()
-  const run = await loadLatestRun(config)
-  const steps = groupMatching(listSteps(run))
+  const slices = await openLatestRun(config)
+  const run = headOf(slices)
+  const queue = await reviewQueue(slices)
   const terminal = await readTerminal(findTextStream())
 
-  if (steps.length === 0) {
-    print(drawReviewEnd(viewEnd(run, [], []), terminal))
-
-    return summarizeRun(run).passed ? 0 : 1
+  if (queue.steps.length > 0) {
+    checkBranch(run, await readGitDetails(process.cwd()))
   }
 
-  checkBranch(run, await readGitDetails(process.cwd()))
-  const { choices, run: reviewed } = await askAboutSteps(config, run, steps, terminal)
-  print(drawReviewEnd(viewEnd(reviewed, steps, choices), { ...terminal, ...readSize(findTextStream()) }))
+  const { choices, saved } = queue.steps.length
+    ? await askAboutSteps(config, run, queue, terminal)
+    : { choices: [], saved: null }
 
-  return summarizeRun(reviewed).passed ? 0 : 1
+  const standing = saved ? await reviewStanding(saved) : { isDone: queue.passed, left: queue.steps.length }
+  print(drawReviewEnd(viewEnd(run, queue.steps, choices, standing), { ...terminal, ...readSize(findTextStream()) }))
+
+  return standing.isDone ? 0 : 1
 }
 
 type Choices = readonly (Choice | null)[]
@@ -85,10 +63,10 @@ type Answer = { type: "back" | "next" | "stop" } | { type: "choice"; choice: Cho
 /** Shows one step after the other, until someone stops or the last one is done. */
 async function askAboutSteps(
   config: ResolvedConfig,
-  firstRun: RunRecord,
-  steps: readonly ReviewStep[],
+  run: RunRecord,
+  { steps, read }: ReviewQueue,
   terminal: Awaited<ReturnType<typeof readTerminal>>
-): Promise<{ run: RunRecord; choices: Choices }> {
+): Promise<{ saved: SlicedRun | null; choices: Choices }> {
   const output = findTextStream()
   const keyboard = openKeyboard(process.stdin)
 
@@ -97,9 +75,16 @@ async function askAboutSteps(
     { hasKittyPictures: terminal.pictures === "kitty" }
   )
 
-  const views = new Map<number, ReturnType<typeof viewStep>>()
-  let run = firstRun
-  let choices: Choices = steps.map(() => null)
+  const show = async (position: number) => {
+    const { step, results } = await read(steps[position]!)
+
+    return { step, shown: await viewStep({ ...run, results }, step, config.blobs) }
+  }
+
+  const views = new Map<number, ReturnType<typeof show>>()
+  let saved: SlicedRun | null = null
+  const choices: (Choice | null)[] = steps.map(() => null)
+  const decisions: (StepDecision | null)[] = steps.map(() => null)
   let view: ReviewView | null = null
   let places: IssueScroll = { up: null, down: null }
 
@@ -128,12 +113,8 @@ async function askAboutSteps(
   }
 
   const load = (index: number) => {
-    const step = steps[index]
-    const loading = views.get(index) ?? (step ? viewStep(run, step, config.blobs) : null)
-
-    if (loading) {
-      views.set(index, loading)
-    }
+    const loading = views.get(index) ?? show(index)
+    views.set(index, loading)
 
     return loading
   }
@@ -142,13 +123,19 @@ async function askAboutSteps(
 
   try {
     for (let position = 0; position < steps.length;) {
-      const step = steps[position]!
+      for (const index of views.keys()) {
+        if (Math.abs(position - index) > 1) {
+          views.delete(index)
+        }
+      }
+
+      const { step, shown } = await load(position)
 
       view = {
         title: describeOrigin(run, new Date()).title,
         position,
-        decisions: choices.map((choice) => choice?.decision ?? null),
-        step: (await load(position))!,
+        decisions,
+        step: shown,
         showsDifference: false,
         firstLine: 0,
         problem: null,
@@ -157,8 +144,12 @@ async function askAboutSteps(
       }
       redraw()
       keyboard.startOver()
+
       // Reading the next pictures already makes them appear at once. If that fails, the next step says why.
-      void Promise.allSettled([load(position + 1)])
+      if (position + 1 < steps.length) {
+        void load(position + 1).catch(() => undefined)
+      }
+
       const answer = await askAboutStep(view, display, keyboard)
 
       if (answer.type === "stop") {
@@ -166,19 +157,18 @@ async function askAboutSteps(
       }
 
       if (answer.type === "choice") {
-        const saved = await saveDecisions(
+        saved = await saveDecisions(
           config.records,
           run,
           toDecisions(step, answer.choice),
           await readGitDetails(process.cwd())
         )
 
-        run = await joinRun(saved)
-        choices = choices.with(position, answer.choice)
+        choices[position] = answer.choice
+        decisions[position] = answer.choice.decision
       }
 
       position = answer.type === "back" ? Math.max(0, position - 1) : position + 1
-      views.delete(position - 2)
     }
   } finally {
     output.off("resize", redraw)
@@ -186,7 +176,7 @@ async function askAboutSteps(
     keyboard.close()
   }
 
-  return { run, choices }
+  return { saved, choices }
 }
 
 /** Changes what the screen shows of a step. */
@@ -307,32 +297,21 @@ function toDecisions(step: ReviewStep, { decision, reason = "" }: Choice): Revie
     return decision === "ignored" ? ignoreNewIssues(step.results, reason) : rejectNewIssues(step.results)
   }
 
-  const results = step.part === "image" ? [step.result] : step.results
+  const keys = step.part === "image" ? [step.result.key] : step.keys
 
-  return results.map(({ key }) => ({
+  return keys.map((key) => ({
     key,
     part: "image",
     decision: decision === "approved" ? "accepted" : "rejected"
   }))
 }
 
-/** Puts the stories that look the same as before into one step, at the end. */
-function groupMatching(steps: readonly ReviewStep[]): ReviewStep[] {
-  const isMatching = (step: ReviewStep) =>
-    step.part === "image" && findPreviousComparison(step.result)?.status === "same"
-
-  const results = steps.flatMap((step) => (step.part === "image" && isMatching(step) ? [step.result] : []))
-
-  return [
-    ...steps.filter((step) => !isMatching(step)),
-    ...(results.length > 0 ? [{ part: "matching" as const, results }] : [])
-  ]
-}
-
-function viewEnd(run: RunRecord, steps: readonly ReviewStep[], choices: Choices): ReviewEndView {
-  const isDone = summarizeRun(run).passed
-  const left = listSteps(run).length
-
+function viewEnd(
+  run: RunRecord,
+  steps: ReviewQueue["steps"],
+  choices: Choices,
+  { isDone, left }: Awaited<ReturnType<typeof reviewStanding>>
+): ReviewEndView {
   const decided = steps.flatMap((step, index) => {
     const choice = choices[index]
 
@@ -342,7 +321,7 @@ function viewEnd(run: RunRecord, steps: readonly ReviewStep[], choices: Choices)
   const countPictures = (decision: StepDecision) =>
     decided
       .filter((choice) => choice.decision === decision && choice.step.part !== "violations")
-      .reduce((sum, { step }) => sum + (step.part === "image" ? 1 : step.results.length), 0)
+      .reduce((sum, { step }) => sum + (step.part === "matching" ? step.keys.length : 1), 0)
 
   return {
     title: describeOrigin(run, new Date()).title,
@@ -350,7 +329,7 @@ function viewEnd(run: RunRecord, steps: readonly ReviewStep[], choices: Choices)
     approved: countPictures("approved"),
     rejected: countPictures("rejected"),
     ignored: decided.flatMap(({ reason, step }) =>
-      reason !== undefined && step.part === "violations" ? [{ id: firstLine(step.results[0]!.storyId), reason }] : []
+      reason !== undefined && step.part === "violations" ? [{ id: firstLine(step.storyId), reason }] : []
     ),
     rejectedIssues: decided.filter(({ decision, step }) => decision === "rejected" && step.part === "violations")
       .length,
@@ -363,50 +342,4 @@ function viewEnd(run: RunRecord, steps: readonly ReviewStep[], choices: Choices)
             : { command: "refracto run", reason: "Check again after a fix" }
         ]
   }
-}
-
-/**
- * Lists what is left to decide. After a browser upgrade, the stories that changed most come first. The issues of a story
- * come after the images of the modes that have them.
- */
-export function listSteps(run: RunRecord): (ImageStep | IssuesStep)[] {
-  const results = run.results.some((result) => findPreviousComparison(result))
-    ? run.results.toSorted((a, b) => differentShare(b) - differentShare(a))
-    : run.results
-
-  const isOpen = (result: StoryResult, part: ReviewPart) => needsReview(result, part) && result.decisions[part] === null
-
-  const withIssues = Map.groupBy(
-    results.filter((result) => isOpen(result, "violations")),
-    ({ storyId }) => storyId
-  )
-
-  return results.flatMap((result): (ImageStep | IssuesStep)[] => {
-    const modes = withIssues.get(result.storyId) ?? []
-
-    return [
-      ...(isOpen(result, "image") ? [{ part: "image" as const, result }] : []),
-      ...(modes.at(-1) === result ? [{ part: "violations" as const, results: modes }] : [])
-    ]
-  })
-}
-
-function differentShare(result: StoryResult): number {
-  const comparison = findComparison(result)
-
-  if (!comparison || comparison.status === "unavailable") {
-    return 1
-  }
-
-  return comparison.status === "same" ? 0 : comparison.differentPixels / comparison.totalPixels
-}
-
-function findComparison(result: StoryResult): ImageComparison | null {
-  const { outcome } = result
-
-  if (outcome.status !== "captured") {
-    return null
-  }
-
-  return outcome.visual.status === "changed" ? outcome.visual.comparison : findPreviousComparison(result)
 }

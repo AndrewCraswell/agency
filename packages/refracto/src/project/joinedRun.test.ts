@@ -8,6 +8,7 @@ import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { hashBytes } from "../hash.ts"
+import { sliceRun } from "../slicedRun.ts"
 import { headOf, joinRun } from "../slicedRun.ts"
 import { joinOnDisk } from "./joinedRun.ts"
 import { openParts, startPart } from "./partFiles.ts"
@@ -30,7 +31,7 @@ async function savePart(dataDir: string, index: number, count: number, own: read
   const part = await startPart(dataDir, { index, count }, localFolder(path.join(dataDir, "images")))
 
   await part.save(
-    createRun(own),
+    sliceRun(createRun(own)),
     planned.map(({ key }) => key),
     null
   )

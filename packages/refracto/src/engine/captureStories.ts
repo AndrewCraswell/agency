@@ -45,6 +45,7 @@ export interface CaptureStoriesOptions {
   workers: number
   /** Returns the next story for a worker, or null when there are none left for it. The first worker is 0. */
   next(this: void, worker: number): Promise<PlannedStory | null>
+  onTrace?(this: void, key: string, trace: StoryTrace): void
   onCaptured(this: void, story: CapturedStory): void
 }
 
@@ -53,9 +54,9 @@ export interface CaptureStoriesOptions {
  * belong to, so it works the same for a whole run and for the stories that one machine of a farm gets.
  */
 export async function captureStories(options: CaptureStoriesOptions): Promise<void> {
-  const { accessibility, next, onCaptured, site, workers, ...shared } = options
+  const { accessibility, next, onCaptured, onTrace, site, workers, ...shared } = options
   const comparisons = createComparisonPool()
-  const trace = createTraceLog()
+  const trace = createTraceLog(onTrace)
 
   try {
     await runQueue({
@@ -83,9 +84,10 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
             const stepTimes = clock.take()
 
             if (result) {
+              const { key } = result
               onCaptured({
                 result,
-                readTrace: () => trace.read(result.key),
+                readTrace: () => trace.read(key),
                 requestedFiles: site.takeRequestedFiles(),
                 stepTimes
               })
@@ -94,6 +96,7 @@ export async function captureStories(options: CaptureStoriesOptions): Promise<vo
         }
       }
     })
+    trace.flush()
   } finally {
     await comparisons.close()
   }

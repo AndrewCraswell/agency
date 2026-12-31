@@ -9,18 +9,19 @@ import { useDecidedLinesStyles } from "./DecidedLines.styles.ts"
 
 export interface DecidedLinesProps {
   changes: readonly Change[]
+  totals?: Record<Verdict, number>
   review: Review
 }
 
 const VERDICTS: readonly Verdict[] = ["rejected", "approved"]
 
 /** How many changes got each decision. Each line opens the list of them. */
-export function DecidedLines({ changes, review }: DecidedLinesProps) {
+export function DecidedLines({ changes, review, totals }: DecidedLinesProps) {
   const classes = useDecidedLinesStyles()
   const [, setDecidedList] = useDecidedList()
 
   return VERDICTS.map((verdict) => {
-    const count = changes.filter((change) => review.verdictOf(change) === verdict).length
+    const count = totals?.[verdict] ?? changes.filter((change) => review.verdictOf(change) === verdict).length
 
     return (
       count > 0 && (

@@ -499,3 +499,38 @@ describe("for scripts", () => {
     })
   })
 })
+
+it("prints every story in JSON, including a late failure ahead of changes on earlier pages", async () => {
+  const changes = Array.from({ length: 501 }, (_, index) =>
+    story("button-" + String(index).padStart(3, "0"), changed(index + 1))
+  )
+
+  const failure = story("z-dialog", failed("Could not open " + "x".repeat(100000)))
+  const { output, code } = await readStatus(createRun([...changes, failure]), { json: true })
+  const result: { left: number; stories: { id: string }[] } = JSON.parse(output)
+  expect(code).toBe(1)
+  expect(result.left).toBe(502)
+  expect(result.stories.map(({ id }) => id)).toEqual(["z-dialog", ...changes.map(({ storyId }) => storyId).reverse()])
+})
+
+it("prints all stories once across terminal batches", async () => {
+  const changes = Array.from({ length: 37 }, (_, index) =>
+    story("button-" + String(index).padStart(3, "0"), changed(index + 1))
+  )
+
+  const { output } = await readStatus(createRun(changes), { all: true })
+  expect(output.match(/button-\d+/g)).toEqual(changes.map(({ storyId }) => storyId).reverse())
+  expect(output.match(/Bigger buttons/g)).toHaveLength(1)
+})
+
+it("keeps the first screen of status in priority order and counts stories outside it", async () => {
+  const changes = Array.from({ length: 501 }, (_, index) =>
+    story("button-" + String(index).padStart(3, "0"), changed(index + 1))
+  )
+
+  const { output } = await readStatus(createRun([...changes, story("z-dialog", failed("Could not open"))]))
+  const shown = output.match(/button-\d+|z-dialog/g) ?? []
+  expect(shown.slice(0, 2)).toEqual(["z-dialog", "button-500"])
+  expect(output).toContain(502 - shown.length + " more")
+  expect(output).toContain("refracto status --all")
+})

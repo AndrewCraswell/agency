@@ -5,6 +5,7 @@ import { Placeholder } from "../../../../shared/components/Placeholder/Placehold
 import { StatusIcon } from "../../../../shared/components/StatusIcon/StatusIcon.tsx"
 import { usePageLink } from "../../../../shared/hooks/usePageLink.ts"
 import { NotCapturedStories } from "./NotCapturedStories.tsx"
+import { SkippedList } from "./SkippedList.tsx"
 import { useUnchangedRunStyles } from "./UnchangedRun.styles.ts"
 
 export interface UnchangedRunProps {
@@ -34,6 +35,11 @@ export function UnchangedRun({ run }: UnchangedRunProps) {
       >
         {run.note}
       </Placeholder>
+      {run.overview?.notCaptured && (
+        <div className={classes.notCaptured}>
+          <SkippedList run={run.overview} />
+        </div>
+      )}
       {run.notCaptured && (
         <div className={classes.notCaptured}>
           <NotCapturedStories notCaptured={run.notCaptured} />

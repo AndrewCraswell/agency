@@ -13,6 +13,7 @@ import { applyDecisions } from "../src/engine/decisions.ts"
 import { summarizeRun } from "../src/engine/gate.ts"
 import { runStorybook } from "../src/engine/run.ts"
 import { runOrFail } from "../src/project/processes.ts"
+import { joinRun } from "../src/slicedRun.ts"
 import { generateStorybook } from "./generate.ts"
 
 const CASES = {
@@ -153,7 +154,8 @@ function capture(options: {
     accessibility: options.accessibilityCacheDir !== null,
     runner: localRunner(),
     blobs: localFolder(path.join(DATA_DIR, "images")),
-    ...options
+    ...options,
+    onFinish: joinRun
   })
 }
 

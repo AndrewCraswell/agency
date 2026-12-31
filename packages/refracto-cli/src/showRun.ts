@@ -1,11 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
-import { describeEnvironmentChange } from "@better-apps/refracto/engine/environmentChange"
+import type { SlicedRun } from "@better-apps/refracto/contracts/slicedRun"
 import { plural } from "@better-apps/refracto/plural"
-import type { Progress } from "./openProject.ts"
-import { describeOutdatedRecord, listRunNotes } from "./output.ts"
-import { listSteps } from "./review.ts"
+import type { ReportProgress } from "@better-apps/refracto/project"
+import { headOf, readSlices } from "@better-apps/refracto/slicedRun"
+import { gatherNotes } from "./output.ts"
+import { hasQuestions } from "./reviewQueue.ts"
+import { STATE_ORDER, type StoryState } from "./screens/drawResult.ts"
 import {
   countStoriesInStrip,
   drawFinishedRun,
@@ -30,7 +32,7 @@ const ESTIMATE_AFTER_MS = 3000
 const SETTLED = new Set(["approved", "failingOnMain", "flaky", "unchanged"])
 
 export interface RunScreen {
-  report(this: void, progress: Progress): void
+  report: ReportProgress
   /** Takes the progress away, also when the run stops early. */
   stop(this: void): void
 }
@@ -151,10 +153,11 @@ export function showRun(firstTerminal: Terminal, output: RunWindow): RunScreen {
           return
         case "reported":
           stop()
-          showHeading(progress.run)
-          print(drawFinishedRun(viewFinishedRun(progress.run, captureNote), terminal))
+          showHeading(headOf(progress.run))
 
-          return
+          return viewFinishedRun(progress.run, captureNote).then((view) => {
+            print(drawFinishedRun(view, terminal))
+          })
         case "browsersClosing":
           print("\n   Waiting for Chromium to close.")
 
@@ -238,43 +241,72 @@ function findShownState(result: StoryResult): CapturedStory["state"] {
   return SETTLED.has(state) ? "unchanged" : state
 }
 
-function viewFinishedRun(run: RunRecord, captureNote: string | null) {
-  const outdated = describeOutdatedRecord(run)
+async function viewFinishedRun(slices: SlicedRun, captureNote: string | null) {
+  const run = headOf(slices)
+  const facts = gatherNotes(run)
+  let retried = 0
+  let pictures = 0
+  let stories = 0
+  let hasOpen = false
+  let hasSteps = false
+  const counts: Partial<Record<StoryState, number>> = {}
 
-  const retried = run.results.filter(
-    ({ outcome }) => outcome.status === "captured" && outcome.visual.status === "unchanged" && outcome.visual.unstable
-  ).length
+  for await (const [slice] of readSlices(slices)) {
+    facts.add(slice)
+    const view = viewRun(slice)
+    hasOpen ||= view.open.length > 0
+    hasSteps ||= hasQuestions(slice)
+
+    for (const state of STATE_ORDER) {
+      const amount = view.counts[state]
+
+      if (amount) {
+        counts[state] = (counts[state] ?? 0) + amount
+        stories += amount
+      }
+    }
+
+    for (const { outcome, unchangedSince } of slice.results) {
+      if (outcome.status === "captured" && outcome.visual.status === "unchanged" && outcome.visual.unstable) {
+        retried++
+      }
+
+      if (outcome.status !== "removed" && unchangedSince === undefined) {
+        pictures++
+      }
+    }
+  }
+
+  const { environmentChange, notes: runNotes, outdated } = facts.finish()
 
   const notes = [
-    describeEnvironmentChange(run),
+    environmentChange,
     captureNote,
-    ...listRunNotes(run),
+    ...runNotes,
     retried > 0 ? `${plural(retried, "picture was", "pictures were")} unstable, but matched on a second try.` : null,
     run.onlyStories ? "This run is only about the stories you named." : null,
     outdated && `Run ${outdated.command} to ${outdated.reason}`
   ]
 
   return {
-    pictures: run.results.filter(
-      ({ outcome, unchangedSince }) => outcome.status !== "removed" && unchangedSince === undefined
-    ).length,
-    stories: new Set(run.results.map(({ storyId }) => storyId)).size,
+    pictures,
+    stories,
     // Node counts from the start of the process, so this covers everything the person waited for.
     ms: performance.now(),
-    counts: viewRun(run).counts,
+    counts,
     notes: notes.filter((note) => note !== null),
-    next: findNextCommands(run)
+    next: findNextCommands(run, hasOpen, hasSteps)
   }
 }
 
-function findNextCommands(run: RunRecord): NextCommand[] {
-  if (viewRun(run).open.length === 0) {
+function findNextCommands(run: RunRecord, hasOpen: boolean, hasSteps: boolean): NextCommand[] {
+  if (!hasOpen) {
     return run.onlyStories ? [{ command: "refracto run", reason: "Check every story" }] : []
   }
 
   return [
     // Nobody can accept a failure, so `refracto review` has no question about it.
-    listSteps(run).length > 0
+    hasSteps
       ? { command: "refracto review", reason: "Go through them" }
       : { command: "refracto status", reason: "See what is wrong" },
     { command: "refracto open", reason: "See them in the browser" }

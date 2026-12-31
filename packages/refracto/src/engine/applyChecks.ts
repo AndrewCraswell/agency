@@ -19,9 +19,17 @@ export interface UnstableRun {
  */
 export function applyChecks(
   results: readonly StoryResult[],
+  checks: Checks,
+  earlier?: readonly UnstableRun[]
+): StoryResult[] {
+  return results.map(prepareChecks(checks, earlier))
+}
+
+/** Count the recent runs once, even when the captures come one at a time. */
+export function prepareChecks(
   { ignoreBelowPercent, flakyAfterRuns, blocksNewIssues }: Checks,
   earlier: readonly UnstableRun[] = []
-): StoryResult[] {
+) {
   const unstableRuns = countBy(
     earlier.slice(0, RECENT_RUNS - 1).flatMap(({ keys }) => [...new Set(keys)]),
     (key) => key
@@ -30,12 +38,12 @@ export function applyChecks(
   const isOftenUnstable = (result: StoryResult) =>
     flakyAfterRuns !== null && (unstableRuns[result.key] ?? 0) + Number(wasUnstable(result)) >= flakyAfterRuns
 
-  return results.map((result) => {
+  return (result: StoryResult) => {
     const compared = ignoreSmallChange(result, ignoreBelowPercent)
     const marked = isOftenUnstable(compared) ? callFlaky(compared) : compared
 
     return blocksNewIssues ? marked : acceptNewIssues(marked)
-  })
+  }
 }
 
 /** Lists the captures that disagreed with each other in this run. What only an earlier run found counted there. */

@@ -1,6 +1,7 @@
 import type { Page } from "playwright"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { createDemoSource } from "../../../../demo/createDemoSource.ts"
+import { demoRunParts } from "../../../../demo/demoRunParts.ts"
 import { demoSignIn } from "../../../../demo/demoSignIn.ts"
 import { ReviewRefusedError } from "../../../review/reviewRefused.ts"
 import type { ReviewSource } from "../../../review/source.ts"
@@ -19,7 +20,10 @@ const cards = (page: Page) => page.locator("main .fui-Card")
 async function openPictures(source: Partial<ReviewSource> = {}) {
   const demo = createDemoSource()
   const submitReview = vi.fn<ReviewSource["submitReview"]>(async () => undefined)
-  const { page } = await openApp(RUN, { source: { ...demo, submitReview, ...source } })
+
+  const { page } = await openApp(RUN, {
+    source: { ...demo, ...(source.loadRun && demoRunParts(source.loadRun)), submitReview, ...source }
+  })
 
   return { page, submitReview }
 }
@@ -30,15 +34,19 @@ async function approve(page: Page, edit: (page: Page) => Promise<void> = async (
   await page.getByRole("dialog").getByRole("button", { name: "Approve", exact: true }).click()
 }
 
-const countApproved = (submitReview: ReturnType<typeof vi.fn<ReviewSource["submitReview"]>>) =>
-  Object.values(submitReview.mock.calls[0]![1].verdicts).flatMap((shots) => Object.values(shots)).length
+async function checkGrid(page: Page) {
+  await page.getByRole("link", { name: "Avatar", exact: true }).waitFor()
+  const count = await cards(page).count()
+  expect(count).toBeGreaterThan(0)
+  expect(count).toBeLessThan(COMPONENTS)
+}
 
 describe("the first pictures of a project", () => {
   it("come before any single picture, and are approved at once", async () => {
     const { page, submitReview } = await openPictures()
     await expect.poll(pathOf(page)).toBe(PAGE)
     await expect.poll(isShown(page.getByText("46 components, 318 stories"))).toBe(true)
-    await expect.poll(() => cards(page).count()).toBe(COMPONENTS)
+    await checkGrid(page)
 
     await approve(page, async () => {
       await expect.poll(isShown(page.getByRole("dialog", { name: "Approve 316 pictures?" }))).toBe(true)
@@ -47,7 +55,7 @@ describe("the first pictures of a project", () => {
     // This server has nothing left to set up.
     await expect.poll(pathOf(page)).toBe("/runs")
     await expect.poll(isShown(page.getByText("First pictures approved"))).toBe(true)
-    expect(countApproved(submitReview)).toBe(316)
+    expect(submitReview.mock.calls[0]![1]).toMatchObject({ verdicts: {}, approvesReady: { seen: "all demo" } })
     expect(submitReview.mock.calls[0]![1].acceptsFailures).toBe(true)
   })
 
@@ -64,7 +72,7 @@ describe("the first pictures of a project", () => {
 
   it("ignore the issues that are there from the start, or leave those stories out", async () => {
     const { page, submitReview } = await openPictures(withStartingIssues(createDemoSource()))
-    const checkbox = page.getByRole("checkbox", { name: "Don’t let the 10 accessibility issues block anyone" })
+    const checkbox = page.getByRole("checkbox", { name: "Ignore accessibility issues in 10 pictures" })
 
     await approve(page, async () => {
       await expect.poll(isShown(page.getByRole("dialog", { name: "Approve 316 pictures?" }))).toBe(true)
@@ -75,11 +83,10 @@ describe("the first pictures of a project", () => {
 
     await expect.poll(() => submitReview.mock.calls.length).toBe(1)
 
-    const reasons = Object.values(submitReview.mock.calls[0]![1].acceptedIssues).flatMap((byIssue) =>
-      Object.values(byIssue)
-    )
-
-    expect(reasons).toEqual(Array(10).fill("There since the first pictures"))
+    expect(submitReview.mock.calls[0]![1].approvesReady).toEqual({
+      seen: "all demo",
+      ignoresIssuesWith: "There since the first pictures"
+    })
   })
 
   it("can be searched, and open at a story with a way back", async () => {
@@ -100,7 +107,7 @@ describe("the first pictures of a project", () => {
     await expect.poll(isShown(page.getByRole("heading", { name: "Didn’t load" }))).toBe(true)
     await expect.poll(isShown(page.getByText("Error: items is not iterable"))).toBe(true)
     await page.getByRole("button", { name: "Back to all pictures" }).click()
-    await expect.poll(() => cards(page).count()).toBe(COMPONENTS)
+    await checkGrid(page)
 
     await page.getByRole("button", { name: "Show them" }).click()
     await page.getByRole("link", { name: "Open story Menu, Async items" }).click()
@@ -159,7 +166,8 @@ describe("the first pictures of a project", () => {
 
         return cards(page).count()
       })
-      .toBe(COMPONENTS)
+      .toBeGreaterThan(0)
+    await checkGrid(page)
   })
 
   it("open their Storybook once it is uploaded, also when one of the questions in between fails", async () => {
@@ -167,8 +175,8 @@ describe("the first pictures of a project", () => {
     let loads = 0
 
     const { page } = await openPictures({
-      async loadRun(id) {
-        const run = await demo.loadRun(id)
+      async loadRunOverview(id) {
+        const run = await demo.loadRunOverview(id)
         loads += 1
 
         if (loads === 2) {

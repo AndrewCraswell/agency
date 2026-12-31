@@ -14,19 +14,19 @@ export interface ApproveAllProps {
 }
 
 /** Approves every screenshot that nothing holds up, after one more look at what they are of. */
-export function ApproveAll({ review: { ready, open }, onConfirm }: ApproveAllProps) {
+export function ApproveAll({ review: { ready, open, readyCount, counts }, onConfirm }: ApproveAllProps) {
   const classes = useApproveAllStyles()
 
   return (
     <ConfirmDialog
-      title={`Approve ${plural(sizeOf(ready), "screenshot")}?`}
+      title={`Approve ${plural(readyCount ?? sizeOf(ready), "screenshot")}?`}
       action="Approve all"
       trigger={<Button icon={<Checkmark20Regular />}>Approve all</Button>}
       onConfirm={onConfirm}
     >
       <div className={classes.content}>
         <ComponentPictures changes={uniq(ready.map(({ change }) => change))} width={64} height={52} />
-        {open.length > ready.length
+        {(readyCount === null ? open.length > ready.length : counts.open > readyCount)
           ? "Stories that need attention stay open."
           : "You can still undo this before you submit."}
       </div>

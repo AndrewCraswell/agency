@@ -3,15 +3,13 @@ import type { FarmSession, FarmTask } from "../contracts/captureFarm.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import type { StoryIdentity, StoryResult } from "../contracts/runRecord.ts"
 import type { CaptureCrew } from "./captureCrew.ts"
-import { planCaptures } from "./capturePlan.ts"
+import type { CaptureOptions } from "./captureCrew.ts"
 import { readVersion } from "./captureSettings.ts"
-import type { PlannedStory } from "./captureStories.ts"
 import { createFileNames, type FileReference } from "./fileNames.ts"
 import { prepareStabilizers, type PreparedStabilizers } from "./pageStabilizers.ts"
 import type { RunOptions } from "./run.ts"
 import type { StepTimes } from "./stepTimes.ts"
 import { hasNoLook } from "./storyBaseline.ts"
-import { readStories } from "./storybookBuild.ts"
 import { packStorybook } from "./storybookPackage.ts"
 import type { StoryTrace } from "./storyTrace.ts"
 
@@ -71,6 +69,7 @@ export type FarmCrewOptions = Pick<
   RunOptions,
   "accessibility" | "buildDir" | "modes" | "projectDir" | "stabilizers" | "timeoutMs"
 > & {
+  captures: readonly StoryIdentity[]
   /** Says what the farm has now. Work that keeps this program busy can wait for that. */
   onSent?(this: void, what: SentToFarm): void
 }
@@ -85,13 +84,9 @@ export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions):
   const began = Date.now()
 
   async function prepare() {
-    const [storybook, axeVersion, stories] = await Promise.all([
-      packStorybook(buildDir, projectDir),
-      readVersion("axe-core"),
-      readStories(buildDir)
-    ])
+    const [storybook, axeVersion] = await Promise.all([packStorybook(buildDir, projectDir), readVersion("axe-core")])
 
-    const captures = planCaptures(stories, modes)
+    const { captures } = options
     const calm = captures.filter(({ hasTest }) => !hasTest)
 
     const settings: MachineSettings = {
@@ -121,39 +116,46 @@ export async function openFarmCrew(farm: FarmSession, options: FarmCrewOptions):
     environment,
     rendererId,
     countWorkers: (stories) => Math.min(farm.machines * workers, stories),
-    async capture(stories, { onResult, rest }) {
-      const results: StoryResult[] = []
-      const traces = new Map<string, StoryTrace>()
+    async capture(stories, { onResult, rest, traces, findBaseline }) {
       const requestedFiles = new Set<string>()
-      const answers = await farm.share(createTasks(stories), rest && rest.then(createTasks))
+
+      const answers = await farm.share(
+        createTasks(stories, findBaseline),
+        rest && rest.then((more) => createTasks(more, findBaseline))
+      )
 
       onSent?.("stories")
 
       for await (const text of answers) {
         const answer: MachineAnswer = JSON.parse(text)
-        results.push(answer.result)
         traces.set(answer.result.key, { ...answer.trace, files: fileNames.restore(answer.trace.files) })
         fileNames.restore(answer.requestedFiles).forEach((file) => requestedFiles.add(file))
-        onResult?.(answer.result)
+        onResult(answer.result)
       }
 
-      return { results, traces, requestedFiles }
+      return { requestedFiles }
     },
     close: () => farm.close()
   }
 }
 
-function createTasks(stories: readonly PlannedStory[]): FarmTask[] {
-  return (
-    stories
-      // Tests take longest. A story that starts last and takes long would hold up the whole run.
-      .toSorted((a, b) => Number(b.identity.hasTest) - Number(a.identity.hasTest))
-      .map((story) => ({
-        name: story.identity.key,
-        text: JSON.stringify(story),
-        ...(story.known && hasNoLook(story.known) && { isNew: true })
-      }))
-  )
+/** Send long tests first. Resolve each baseline only when the farm is ready for that task. */
+function* createTasks(
+  stories: readonly StoryIdentity[],
+  findBaseline: CaptureOptions["findBaseline"]
+): Generator<FarmTask> {
+  for (const hasTest of [true, false]) {
+    for (const identity of stories) {
+      if (identity.hasTest === hasTest) {
+        const known = findBaseline(identity.key)
+        yield {
+          name: identity.key,
+          text: JSON.stringify({ identity, known }),
+          ...(hasNoLook(known) && { isNew: true })
+        }
+      }
+    }
+  }
 }
 
 /** Returns at most `count` of the items, from everywhere in the list. */

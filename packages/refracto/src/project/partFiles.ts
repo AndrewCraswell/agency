@@ -5,18 +5,22 @@ import { limitAsync, uniq } from "es-toolkit"
 import { z } from "zod"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
-import { mapAhead } from "../adapters/pageTree.ts"
 import { collect } from "../collect.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
-import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
+import type { StoryResult } from "../contracts/runRecord.ts"
+import type { SlicedRun } from "../contracts/slicedRun.ts"
 import { readBlob } from "../engine/blobs.ts"
 import { listReasons } from "../engine/gate.ts"
 import type { FinishedPart, OpenedPart, RunPart } from "../engine/runParts.ts"
-import type { SavedCaptures } from "../engine/storySelection.ts"
+import { type SavedCaptures, captureTables } from "../engine/storySelection.ts"
 import { hashBytes, hashTexts } from "../hash.ts"
+import { mapAhead } from "../mapAhead.ts"
 import { PNG_HEADER_BYTES } from "../pngSize.ts"
 import { findComparison } from "../review/local/describeChanges.ts"
 import { findLooks } from "../review/local/findPictures.ts"
+import { headOf, readSlices } from "../slicedRun.ts"
+import type { Spool } from "../spool.ts"
+import { encodeCaptures, captureLists } from "./capturesFile.ts"
 import { partSchema } from "./partSchema.ts"
 import { takeLists } from "./takeLists.ts"
 
@@ -31,9 +35,6 @@ const MOST_IN_RESULT = 2_000_000
 
 /** The same for everything in a part that isn't a list, such as the names of the rules that passed. */
 const MOST_IN_REST = 5_000_000
-
-/** What a machine keeps for later runs is as large as its results. JavaScript can't have much longer texts. */
-const MOST_WITH_CAPTURES = 500_000_000
 
 const CHUNK_BYTES = 256 * 1024
 
@@ -69,7 +70,7 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
 
   return {
     blobs: copyingBlobs,
-    async save(run: RunRecord, plannedKeys: readonly string[], captures: SavedCaptures | null) {
+    async save(run: SlicedRun, plannedKeys: readonly string[], captures: SavedCaptures | null) {
       const copyImage = limitAsync(async (hash: string) => {
         const image = await readBlob(blobs, hash)
 
@@ -78,11 +79,31 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
         }
       }, IMAGES_AT_ONCE)
 
-      await Promise.all(uniq(run.results.flatMap(listPicturesToReview)).map(copyImage))
-      await writeFileSafely(
-        path.join(directory, PART_FILE),
-        `${JSON.stringify({ part, plannedKeys, run, captures } satisfies FinishedPart)}\n`
-      )
+      async function* contents() {
+        const { results: _, ...head } = headOf(run)
+        yield JSON.stringify({ part }).slice(0, -1) + ',"plannedKeys":['
+
+        for (let index = 0; index < plannedKeys.length; index += RESULTS_AT_ONCE) {
+          yield (index ? "," : "") + JSON.stringify(plannedKeys.slice(index, index + RESULTS_AT_ONCE)).slice(1, -1)
+        }
+
+        yield '],"run":' + JSON.stringify(head).slice(0, -1) + ',"results":['
+        let separator = ""
+
+        for await (const [{ results }] of readSlices(run)) {
+          if (results.length) {
+            await Promise.all(uniq(results.flatMap(listPicturesToReview)).map(copyImage))
+            yield separator + JSON.stringify(results).slice(1, -1)
+            separator = ","
+          }
+        }
+
+        yield ']},"captures":'
+        yield* encodeCaptures(captures)
+        yield "}\n"
+      }
+
+      await writeFileSafely(path.join(directory, PART_FILE), contents())
     }
   }
 }
@@ -153,23 +174,25 @@ function isWebp(bytes: Uint8Array): boolean {
  * Opens the parts that other machines saved. Their results stay on disk until someone reads them. What each machine keeps
  * for later runs is about as large, so only whoever needs it gets it.
  */
-export async function openParts(dataDir: string, { withCaptures = false } = {}): Promise<OpenedPart[]> {
+export async function openParts(dataDir: string, cache?: Spool): Promise<OpenedPart[]> {
   const parts: OpenedPart[] = []
 
   for await (const file of listPartFiles(dataDir)) {
-    parts.push(await openPart(file, withCaptures))
+    parts.push(await openPart(file, cache))
   }
 
   return parts
 }
 
-async function openPart(file: string, withCaptures: boolean): Promise<OpenedPart> {
+async function openPart(file: string, cache?: Spool): Promise<OpenedPart> {
+  const tables = cache && captureTables(cache)
   const plan = hashTexts()
   let planned = 0
   let resultCharacters = 0
 
   const lists = takeLists({
     lists: [
+      ...(tables ? captureLists(tables, true) : []),
       {
         path: ["plannedKeys"],
         onItem(text) {
@@ -185,9 +208,9 @@ async function openPart(file: string, withCaptures: boolean): Promise<OpenedPart
         }
       }
     ],
-    dropped: withCaptures ? [] : [["captures"]],
+    dropped: tables ? [] : [["captures"]],
     mostInItem: MOST_IN_RESULT,
-    mostLeft: withCaptures ? MOST_WITH_CAPTURES : MOST_IN_REST
+    mostLeft: MOST_IN_REST
   })
 
   for await (const chunk of readText(file)) {
@@ -201,7 +224,7 @@ async function openPart(file: string, withCaptures: boolean): Promise<OpenedPart
     part,
     plan: { count: planned, hash: plan.finish() },
     run,
-    captures,
+    captures: captures && tables ? { ...captures, ...tables } : null,
     characters: JSON.stringify(run).length + Math.max(resultCharacters - 1, 0),
     readResults: () => readResults(file, { ...rest, captures: null })
   }

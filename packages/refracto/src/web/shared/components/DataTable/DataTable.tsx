@@ -30,17 +30,19 @@ export interface DataTableProps<Row> {
   rows: readonly Row[]
   columns: readonly DataTableColumn<Row>[]
   getId: (row: Row) => string
+  hidesHeader?: boolean
+  onSort?: (column: string, descending: boolean) => void
   sort?: { sortColumn: string; sortDirection: "ascending" | "descending" }
 }
 
 /** A list with columns that people can sort. A `CoverLink` in the first one covers its whole row. */
-export function DataTable<Row>({ label, rows, columns, getId, sort }: DataTableProps<Row>) {
+export function DataTable<Row>({ label, rows, columns, getId, sort, hidesHeader, onSort }: DataTableProps<Row>) {
   const classes = useDataTableStyles()
 
   const tableColumns = columns.map(({ id, label: heading, compare, render }) =>
     createTableColumn<Row>({
       columnId: id,
-      ...(compare && { compare }),
+      ...(compare && { compare: onSort ? () => 0 : compare }),
       renderHeaderCell: () => heading,
       renderCell: render
     })
@@ -61,17 +63,23 @@ export function DataTable<Row>({ label, rows, columns, getId, sort }: DataTableP
       columns={tableColumns}
       sortable
       defaultSortState={sort}
+      {...(onSort && {
+        sortState: sort,
+        onSortChange: (_, state) => onSort(String(state.sortColumn), state.sortDirection === "descending")
+      })}
       getRowId={getId}
       aria-label={label}
       className={classes.table}
     >
-      <DataGridHeader>
-        <DataGridRow>
-          {({ renderHeaderCell, columnId }) => (
-            <DataGridHeaderCell {...cellOf(columnId)}>{renderHeaderCell()}</DataGridHeaderCell>
-          )}
-        </DataGridRow>
-      </DataGridHeader>
+      {!hidesHeader && (
+        <DataGridHeader>
+          <DataGridRow>
+            {({ renderHeaderCell, columnId }) => (
+              <DataGridHeaderCell {...cellOf(columnId)}>{renderHeaderCell()}</DataGridHeaderCell>
+            )}
+          </DataGridRow>
+        </DataGridHeader>
+      )}
       <DataGridBody<Row>>
         {({ item, rowId }) => (
           <DataGridRow<Row> key={rowId} className={classes.row}>

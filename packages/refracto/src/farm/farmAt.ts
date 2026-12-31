@@ -1,7 +1,7 @@
 import { imagesIn } from "../adapters/objectStorage.ts"
 import type { ProjectPlace } from "../adapters/projectObjects.ts"
 import { compressText, decompressText } from "../compressedText.ts"
-import type { CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
+import type { CaptureFarm, FarmSession, FarmTask } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
 import { NEWS_LIMIT_MS, SIGN_OF_LIFE_MS, type AnswerLine, type Arrival, type TaskBatch } from "./coordinator.ts"
 import { httpObjects, type FarmObjects, type Send } from "./httpObjects.ts"
@@ -117,9 +117,31 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
         await readAnswer(await askSafely("/tasks", { method: "PUT", body }))
       }
 
-      if (tasks.length > 0 || !more) {
-        await send({ from: 0, tasks, isLast: !more })
+      let from = 0
+
+      async function sendTasks(items: Iterable<FarmTask>, isLast: boolean) {
+        let batch: FarmTask[] = []
+        let characters = 0
+
+        for (const task of items) {
+          if (batch.length >= 1000 || characters >= 1024 * 1024) {
+            await send({ from, tasks: batch, isLast: false })
+            from += batch.length
+            batch = []
+            characters = 0
+          }
+
+          batch.push(task)
+          characters += task.text.length
+        }
+
+        if (batch.length || isLast) {
+          await send({ from, tasks: batch, isLast })
+          from += batch.length
+        }
       }
+
+      await sendTasks(tasks, !more)
 
       // On a slow connection, they would have held up the tasks. Nobody waits for them at the end either: a story that needs
       // one isn't done before it's there. If they are missing then, the next run sends them.
@@ -131,7 +153,7 @@ function openSession({ ask, askForNews, objects, machines }: SessionParts): Farm
       }
 
       if (more) {
-        await send({ from: tasks.length, tasks: await more, isLast: true })
+        await sendTasks(await more, true)
       }
 
       return readAnswers(askForNews, problem.promise)

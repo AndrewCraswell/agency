@@ -7,7 +7,12 @@ import type { Draft } from "./drafts.ts"
  * Brings decisions that someone hasn't sent yet to a newer run, for every screenshot that is exactly the same there. All
  * others need a new look. What they already decided in the newer run stays.
  */
-export function moveDraft(draft: Draft, from: RunDetails, to: RunDetails, own: Draft): Draft {
+export function moveDraft(
+  draft: Draft,
+  from: Pick<RunDetails, "changes">,
+  to: Pick<RunDetails, "changes">,
+  own: Draft
+): Draft {
   const earlier = new Map(listScreenshots(from.changes).map((screenshot) => [keyOf(screenshot), screenshot]))
 
   const same = listScreenshots(to.changes).filter((screenshot) => {
@@ -46,7 +51,7 @@ export function moveDraft(draft: Draft, from: RunDetails, to: RunDetails, own: D
   }
 
   const { note, mentions, guests } = own.note ? own : draft
-  const next = { verdicts, acceptedIssues, note, mentions, guests }
+  const next = { ...own, verdicts, acceptedIssues, note, mentions, guests }
 
   return { ...next, counts: countScreenshots(to.changes, next) }
 }

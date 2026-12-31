@@ -57,6 +57,14 @@ export const STORYBOOKS = "/storybooks/"
 /** What people say about a run. */
 const COMMENTS = /^\/api\/runs\/[^/]+\/conversations(?:\/|$)/
 
+/** A search with draft decisions sends them in the request body. It never saves them. */
+function readsProject(request: Request) {
+  return (
+    request.method === "GET" ||
+    (request.method === "POST" && /^\/api\/runs\/[^/]+\/stories$/.test(new URL(request.url).pathname))
+  )
+}
+
 /** The newest runs. With a search, it's another list. */
 const RUNS = "/api/runs"
 
@@ -236,7 +244,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
   ): Promise<View> {
     const found = briefs && first ? startWith(briefs, first) : briefs
 
-    if (request.method !== "GET" || (await access.canSeeAddresses(reviewer))) {
+    if (!readsProject(request) || (await access.canSeeAddresses(reviewer))) {
       return { ...everything, briefs: found }
     }
 
@@ -376,7 +384,7 @@ export function openProject(options: ProjectOptions): ProjectPages {
   }
 
   function checkAccess(request: Request, reviewer: Reviewer): Promise<Permission> {
-    if (request.method === "GET") {
+    if (readsProject(request)) {
       return access.canOpen(reviewer)
     }
 

@@ -316,6 +316,23 @@ describe("in their own organization", () => {
     expect(commits).toEqual(["git/shop"])
   })
 
+  it("lets a viewer search a run with draft decisions without granting approval rights", async () => {
+    const search = (project: string) =>
+      send("cleo", `/projects/${project}/api/runs/${run.id}/stories`, "POST", {
+        text: "Button",
+        count: 1,
+        from: 0,
+        approveAll: true
+      })
+
+    const result = await search(shop)
+    expect(result.status).toBe(200)
+    expect(await result.json()).toMatchObject({ stories: [{ id: "button--primary", verdict: "approved" }] })
+    expect((await search(plans)).status).toBe(404)
+    expect(await approve("cleo", shop)).toBe(403)
+    expect(commits).toEqual([])
+  })
+
   it("shows a project of some teams only to them and to admins", async () => {
     expect(await Promise.all(["ada", "bob", "cleo"].map((name) => open(name, plans)))).toEqual([200, 404, 404])
 

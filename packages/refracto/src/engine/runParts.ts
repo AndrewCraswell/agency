@@ -1,6 +1,6 @@
 import type { RunRecord, StoryResult } from "../contracts/runRecord.ts"
 import { compareText } from "./capturePlan.ts"
-import type { SavedCaptures } from "./storySelection.ts"
+import type { SavedCaptures, CaptureFile } from "./storySelection.ts"
 
 /** One machine's share of a run that several machines capture together. The first part has index 1. */
 export interface RunPart {
@@ -40,11 +40,12 @@ export interface FinishedPart {
   plannedKeys: readonly string[]
   run: RunRecord
   /** What this machine keeps for later runs, or null when it can't. */
-  captures: SavedCaptures | null
+  captures: CaptureFile | null
 }
 
 /** A part whose results are still on disk, because all parts together have more than fit into memory. */
-export interface OpenedPart extends Pick<FinishedPart, "captures" | "part"> {
+export interface OpenedPart extends Pick<FinishedPart, "part"> {
+  captures: SavedCaptures | null
   /** What this machine planned for the whole run. The hash is the same when another machine planned the same. */
   plan: { count: number; hash: string }
   /** The run without its results. */

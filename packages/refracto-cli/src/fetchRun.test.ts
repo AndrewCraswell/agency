@@ -9,6 +9,7 @@ import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryFolder"
 import { fetchRun } from "@better-apps/refracto/project/fetchRun"
 import { startPart } from "@better-apps/refracto/project/partFiles"
+import { sliceRun } from "@better-apps/refracto/slicedRun"
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
 import { reportOtherRun, type StatusFlags } from "./status.ts"
 
@@ -82,7 +83,7 @@ function createGithub({
       const run = { ...createRun(results), branch: "main", commit: "other" }
 
       await part.save(
-        run,
+        sliceRun(run),
         results.map(({ key }) => key),
         null
       )

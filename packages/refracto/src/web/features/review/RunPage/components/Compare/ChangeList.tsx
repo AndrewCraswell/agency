@@ -15,6 +15,7 @@ import { NotCapturedStories } from "../NotCapturedStories.tsx"
 import { useChangeListStyles } from "./ChangeList.styles.ts"
 import { ChangeListFooter } from "./ChangeListFooter.tsx"
 import { DecidedLines } from "./DecidedLines.tsx"
+import { ReviewLines } from "./ReviewLines.tsx"
 import type { CompareActions } from "./useCompareActions.ts"
 import type { Selection } from "./useSelection.ts"
 
@@ -67,6 +68,21 @@ export function ChangeList({ run, review, current, selection, actions }: ChangeL
     }
   }
 
+  const footer = showsFooter && <ChangeListFooter run={run} review={review} selection={selection} actions={actions} />
+
+  if (run.overview) {
+    return (
+      <ReviewLines
+        run={run}
+        review={review}
+        current={current}
+        selection={selection}
+        actions={actions}
+        footer={footer}
+      />
+    )
+  }
+
   return (
     <PictureList
       label="Changes"
@@ -74,7 +90,7 @@ export function ChangeList({ run, review, current, selection, actions }: ChangeL
       mostSingleItems={MOST_SINGLE_CHANGES}
       groups={review.groups.map(describeGroup)}
       end={run.notCaptured && <NotCapturedStories notCaptured={run.notCaptured} />}
-      footer={showsFooter && <ChangeListFooter run={run} review={review} selection={selection} actions={actions} />}
+      footer={footer}
     />
   )
 }

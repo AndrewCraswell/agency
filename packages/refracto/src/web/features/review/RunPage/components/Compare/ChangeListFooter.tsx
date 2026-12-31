@@ -1,3 +1,4 @@
+import { Spinner } from "@fluentui/react-components"
 import { useEffect } from "react"
 import type { RunDetails } from "../../../../../../review/model.ts"
 import { useSize } from "../../../../../shared/hooks/useSize.ts"
@@ -40,6 +41,14 @@ export function ChangeListFooter({ run, review, selection, actions }: ChangeList
     }
   }
 
+  if (selection.isLoading) {
+    return (
+      <div ref={measure} className={classes.root}>
+        <Spinner size="small" label="Loading selected stories" />
+      </div>
+    )
+  }
+
   return (
     <div ref={measure} className={classes.root}>
       {selection.changes.length > 0 ? (
@@ -55,8 +64,8 @@ export function ChangeListFooter({ run, review, selection, actions }: ChangeList
       ) : (
         <>
           <ReviewProgress run={run} review={review} />
-          {review.isLive && review.ready.length > 0 && (
-            <ApproveAll review={review} onConfirm={() => actions.decideAll(review.ready, "approved")} />
+          {review.isLive && (review.readyCount ?? review.ready.length) > 0 && (
+            <ApproveAll review={review} onConfirm={actions.approveAll} />
           )}
         </>
       )}

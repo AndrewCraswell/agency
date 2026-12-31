@@ -7,6 +7,7 @@ import { createResult, createRun } from "@better-apps/refracto/fixtures/results"
 import { hashBytes } from "@better-apps/refracto/hash"
 import { readCaptures, writeCaptures } from "@better-apps/refracto/project/capturesFile"
 import { startPart } from "@better-apps/refracto/project/partFiles"
+import { sliceRun } from "@better-apps/refracto/slicedRun"
 import { PNG } from "pngjs"
 import { expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createRunProject } from "./fixtures/runProject.ts"
@@ -32,7 +33,7 @@ it("reports the parts as one run, and fails until every part is there", async ()
 
   const savePart = async (index: number, result: typeof button) => {
     const part = await startPart(dataDir, { index, count: 2 }, localFolder(path.join(dataDir, "images")))
-    await part.save(createRun([result]), [button.key, card.key], null)
+    await part.save(sliceRun(createRun([result])), [button.key, card.key], null)
   }
 
   await savePart(1, button)
@@ -56,7 +57,7 @@ it("saves a run from another version of Refracto without the fields that only th
   const project = await createRunProject()
   const dataDir = path.join(project.directory, ".refracto")
   const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
-  await part.save({ ...createRun([button]), ...newField }, [button.key], null)
+  await part.save(sliceRun({ ...createRun([button]), ...newField }), [button.key], null)
 
   expect((await project.refracto("ci", "merge")).code).toBe(0)
 
@@ -73,6 +74,7 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   const run = createRun([button])
 
   const captures = saveCaptures({
+    tables: { stories: new Map(), requestedFiles: new Map(), externalAnswers: new Map() },
     run,
     conditions: { settings: "settings", environment: run.environment, rendererId: "image-1" },
     fingerprints: {
@@ -87,7 +89,7 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
 
   const mergeOnePart = async () => {
     const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
-    await part.save(run, [button.key], captures)
+    await part.save(sliceRun(run), [button.key], captures)
 
     return project.refracto("ci", "merge")
   }
@@ -96,7 +98,9 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   onTestFinished(() => void vi.unstubAllEnvs())
 
   expect((await mergeOnePart()).code).toBe(0)
-  expect(await readCaptures(dataDir)).toBeNull()
+  expect(
+    await readCaptures(dataDir, { stories: new Map(), externalAnswers: new Map(), requestedFiles: new Map() })
+  ).toBeNull()
 
   vi.stubEnv("GITHUB_ACTIONS", "true")
   vi.stubEnv("GITHUB_REF_NAME", "main")
@@ -106,12 +110,16 @@ it("keeps what was captured for later runs, but not on a person's computer", asy
   vi.stubEnv("GITHUB_OUTPUT", path.join(project.directory, "output"))
 
   expect((await mergeOnePart()).code).toBe(0)
-  expect(await readCaptures(dataDir)).toEqual(captures)
+  expect(
+    await readCaptures(dataDir, { stories: new Map(), externalAnswers: new Map(), requestedFiles: new Map() })
+  ).toEqual(captures)
 
   // What another version found out about a story could be the reason to capture it again.
   await writeCaptures(dataDir, Object.assign({ fromNewerVersion: "x" }, captures))
 
-  expect(await readCaptures(dataDir)).toBeNull()
+  expect(
+    await readCaptures(dataDir, { stories: new Map(), externalAnswers: new Map(), requestedFiles: new Map() })
+  ).toBeNull()
 })
 
 it("saves the size of each picture with the run, so that the review doesn't read them all", async () => {
@@ -121,7 +129,7 @@ it("saves the size of each picture with the run, so that the review doesn't read
   const dataDir = path.join(project.directory, ".refracto")
   const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(project.directory, "elsewhere")))
   await part.blobs.write(hashBytes(png), png)
-  await part.save(createRun([button]), [button.key], null)
+  await part.save(sliceRun(createRun([button])), [button.key], null)
 
   expect((await project.refracto("ci", "merge")).code).toBe(1)
   expect((await project.loadLatestRun())?.pictureSizes).toEqual({ [hashBytes(png)]: [12, 8] })
@@ -133,4 +141,28 @@ it.each(["0/4", "5/4", "2", "1/0"])("refuses to capture part %s", async (part) =
 
   expect(code).toBe(2)
   expect(output).toContain("such as 2/4")
+})
+
+it("finishes writing the JSON report before removing the parts it reads", async () => {
+  const project = await createRunProject()
+  const dataDir = path.join(project.directory, ".refracto")
+  const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))
+
+  const failure = createResult({
+    baseline: null,
+    outcome: {
+      status: "failed",
+      reason: "play",
+      message: "Missing submit button",
+      image: null,
+      content: null,
+      isKnown: false
+    }
+  })
+
+  await part.save(sliceRun(createRun([failure])), [failure.key], null)
+  const { code, output } = await project.refracto("ci", "merge", "--json")
+  expect(code).toBe(1)
+  expect(output).toContain('"id": "button--primary"')
+  expect(output).toContain('"error": "Missing submit button"')
 })

@@ -196,3 +196,40 @@ it("asks GitHub for a token for the farm's address, however it was written", asy
     `${FARM}/contoso/shop/objects/images/${"0".repeat(64)}.png`
   ])
 })
+
+it("sends a large task list in order, then continues numbering after the deferred tasks arrive", async () => {
+  const { session, work } = await openRun()
+  const first = "a".repeat(1024 * 1024)
+
+  const answers = readAll(
+    await session.share(
+      [
+        { name: "first", text: first },
+        { name: "second", text: "b" }
+      ],
+      Promise.resolve([{ name: "third", text: "c" }])
+    )
+  )
+
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => (url instanceof Request ? url.url : url.toString()).endsWith("/tasks"))
+  ).toHaveLength(3)
+  let assigned = await work()
+  const seen: string[] = []
+
+  while (seen.filter(Boolean).length < 3) {
+    const tasks: { id: number; text: string }[] = assigned.tasks
+    expect(tasks.length).toBeGreaterThan(0)
+
+    for (const task of tasks) {
+      seen[task.id] = task.text
+    }
+
+    assigned = await work(tasks.map(({ id }) => [id, String(id)]))
+  }
+
+  expect(seen).toEqual([first, "b", "c"])
+  expect((await answers).sort()).toEqual(["0", "1", "2"])
+})

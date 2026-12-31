@@ -1,17 +1,17 @@
 import { Body1, Body1Strong } from "@fluentui/react-components"
+import type { IssueRow } from "../../../../../review/componentPages.ts"
 import { CoverLink } from "../../../../shared/components/CoverLink/CoverLink.tsx"
 import type { DataTableColumn } from "../../../../shared/components/DataTable/DataTable.tsx"
 import { OwnerLabel } from "../../../../shared/components/OwnerLabel/OwnerLabel.tsx"
 import { PictureName } from "../../../../shared/components/PictureName/PictureName.tsx"
-import type { ComponentProblems } from "../../describeIssues.ts"
 
-export const issueColumns: readonly DataTableColumn<ComponentProblems>[] = [
+export const issueColumns: readonly DataTableColumn<IssueRow>[] = [
   {
     id: "name",
     label: "Component",
     flex: "0 0 260px",
     compare: (a, b) => a.component.name.localeCompare(b.component.name),
-    render: ({ component, issues }) => (
+    render: ({ component }) => (
       <CoverLink
         address={{
           to: "/library/$componentId",
@@ -19,7 +19,7 @@ export const issueColumns: readonly DataTableColumn<ComponentProblems>[] = [
           search: { tab: "accessibility" }
         }}
       >
-        <PictureName name={component.name} kind={component.kind} picture={issues[0]?.picture ?? component.picture} />
+        <PictureName name={component.name} kind={component.kind} picture={component.picture} />
       </CoverLink>
     )
   },
@@ -34,8 +34,8 @@ export const issueColumns: readonly DataTableColumn<ComponentProblems>[] = [
     id: "issues",
     label: "Issues",
     flex: "0 0 100px",
-    compare: (a, b) => a.issues.length - b.issues.length,
-    render: ({ issues }) => <Body1Strong>{issues.length}</Body1Strong>
+    compare: (a, b) => a.issueCount - b.issueCount,
+    render: ({ issueCount }) => <Body1Strong>{issueCount}</Body1Strong>
   },
   {
     id: "owner",

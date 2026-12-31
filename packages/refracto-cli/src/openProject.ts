@@ -11,7 +11,7 @@ export type { Progress, ResolvedConfig } from "@better-apps/refracto/project"
 const ENTRY = "@better-apps/refracto/project"
 
 /** The version of `ENTRY` that this command line works with. Refracto says there when it has to change. */
-const PROJECT_API = 2
+const PROJECT_API = 3
 
 /**
  * Loads the Refracto that the project has installed. It captures and compares, so everyone who works on the project gets the
@@ -65,4 +65,14 @@ function checkVersion(version: number): void {
       { code: "versionMismatch" }
     )
   }
+}
+
+export async function openLatestRun(config: projectModule.ResolvedConfig) {
+  const run = await config.records.openRun()
+
+  if (!run) {
+    throw new CommandError("There is no run on this computer yet.", { code: "noRun", next: "refracto run" })
+  }
+
+  return run
 }

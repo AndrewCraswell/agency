@@ -2,18 +2,23 @@ import { Body1Strong, Button } from "@fluentui/react-components"
 import { ArrowCounterclockwise20Regular, ChevronDown20Regular, ChevronRight20Regular } from "@fluentui/react-icons"
 import { useId, useState } from "react"
 import { leadShot } from "../../../../../../review/leadShot.ts"
+import type { Change, StoryRow } from "../../../../../../review/model.ts"
 import { listScreenshots } from "../../../../../../review/verdicts.ts"
+import { useLazyGetStoryQuery } from "../../../../../shared/api/reviewApi.ts"
 import { CardGrid } from "../../../../../shared/components/CardGrid/CardGrid.tsx"
 import { Hint } from "../../../../../shared/components/Hint/Hint.tsx"
 import { Quiet } from "../../../../../shared/components/Quiet/Quiet.tsx"
 import { Thumbnail } from "../../../../../shared/components/Thumbnail/Thumbnail.tsx"
+import { useNotify } from "../../../../../shared/hooks/useNotify.tsx"
 import { pickDifferent } from "../../../../../shared/pickDifferent.ts"
-import type { ComponentChanges } from "../../../changeGroups.ts"
 import type { Review } from "../../../useReview.ts"
 import { useDecidedComponentStyles } from "./DecidedComponent.styles.ts"
 import { DecidedStory } from "./DecidedStory.tsx"
 
-export interface DecidedComponentProps extends ComponentChanges {
+export interface DecidedComponentProps {
+  title: string
+  kind: string
+  changes: readonly (Change | StoryRow)[]
   runId: string
   review: Review
   startsOpen: boolean
@@ -26,6 +31,31 @@ const STORY_WIDTH = 136
 /** One component's stories. At first, only those that look different from each other show. */
 export function DecidedComponent({ runId, review, title, kind, changes, startsOpen }: DecidedComponentProps) {
   const classes = useDecidedComponentStyles()
+  const [load] = useLazyGetStoryQuery()
+  const notify = useNotify()
+
+  async function undo(items: readonly (Change | StoryRow)[]) {
+    const full: Change[] = []
+
+    for (const item of items) {
+      if ("shots" in item) {
+        full.push(item)
+      } else {
+        const { data } = await load({ id: runId, storyId: item.id }, true)
+
+        if (!data) {
+          notify({ title: "Couldn’t undo this decision", intent: "error" })
+
+          return
+        }
+
+        full.push(data)
+      }
+    }
+
+    review.takeBack(listScreenshots(full))
+  }
+
   const id = useId()
   const [choice, setChoice] = useState<boolean | null>(null)
   const [showsAll, setShowsAll] = useState(false)
@@ -50,12 +80,12 @@ export function DecidedComponent({ runId, review, title, kind, changes, startsOp
             {!isOpen && (
               <span aria-hidden className={classes.pictures}>
                 {different.slice(0, MOST_PICTURES).map((change) => {
-                  const shot = leadShot(change)
+                  const shot = "shots" in change ? leadShot(change) : null
 
                   return (
                     <Thumbnail
                       key={change.id}
-                      picture={shot?.after ?? shot?.before ?? null}
+                      picture={"picture" in change ? change.picture : (shot?.after ?? shot?.before ?? null)}
                       kind={kind}
                       width={58}
                       height={42}
@@ -68,11 +98,7 @@ export function DecidedComponent({ runId, review, title, kind, changes, startsOp
         </Button>
         {review.isLive && (
           <Hint label={`Undo ${title}`}>
-            <Button
-              appearance="subtle"
-              icon={<ArrowCounterclockwise20Regular />}
-              onClick={() => review.takeBack(listScreenshots(changes))}
-            />
+            <Button appearance="subtle" icon={<ArrowCounterclockwise20Regular />} onClick={() => void undo(changes)} />
           </Hint>
         )}
       </div>
@@ -80,7 +106,12 @@ export function DecidedComponent({ runId, review, title, kind, changes, startsOp
         <div className={classes.stories}>
           <CardGrid minWidth={STORY_WIDTH}>
             {shown.map((change) => (
-              <DecidedStory key={change.id} runId={runId} change={change} review={review} />
+              <DecidedStory
+                key={change.id}
+                runId={runId}
+                change={change}
+                onUndo={review.isLive ? () => void undo([change]) : undefined}
+              />
             ))}
           </CardGrid>
           {hiddenCount > 0 && (

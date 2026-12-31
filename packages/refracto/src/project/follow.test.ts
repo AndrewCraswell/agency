@@ -12,6 +12,7 @@ import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
 import { createTemporaryFolder } from "../fixtures/temporaryFolder.ts"
 import { hashBytes } from "../hash.ts"
+import { sliceRun } from "../slicedRun.ts"
 import { loadConfig } from "./config.ts"
 import { follow, followRun } from "./follow.ts"
 import { startPart } from "./partFiles.ts"
@@ -140,7 +141,7 @@ async function startFollowing({
   async function addResults(result: typeof changed, planned = [result.key], machine = { index: 1, count: 1 }) {
     const part = await startPart(captured, machine, localFolder(path.join(captured, "images")))
     // The code of a pull request can say anything about itself.
-    await part.save({ ...createRun([result]), id: "other", branch: "main", commit: "other" }, planned, null)
+    await part.save(sliceRun({ ...createRun([result]), id: "other", branch: "main", commit: "other" }), planned, null)
     addArtifact("refracto-part-0-of-shop")
   }
 

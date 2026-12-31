@@ -1,4 +1,4 @@
-import { groupBy, mapValues, omit } from "es-toolkit"
+import { groupBy, omit } from "es-toolkit"
 import type {
   Change,
   Conversation,
@@ -33,6 +33,7 @@ import { useAttempt } from "../../shared/hooks/useAttempt.ts"
 import { useMyAnswer } from "../../shared/hooks/useMyAnswer.ts"
 import { EMPTY_DRAFT, useDrafts, type Draft } from "../../shared/state/drafts.ts"
 import { canReject, firstShot } from "../../shared/state/review.ts"
+import { approveWindow, listEdits, recordEdits, submissionFor, totals, visibleDraft } from "./reviewWindow.ts"
 
 export interface ReviewGroup {
   id: ReviewGroupId
@@ -40,7 +41,7 @@ export interface ReviewGroup {
   changes: readonly Change[]
 }
 
-const GROUP_LABELS: Readonly<Record<ReviewGroupId, string>> = {
+export const GROUP_LABELS: Readonly<Record<ReviewGroupId, string>> = {
   attention: "Needs attention",
   change: "Changes",
   flaky: "Flaky, set aside",
@@ -62,6 +63,7 @@ export type Review = ReturnType<typeof useReview>
 
 /** What a decision leads to. */
 export interface Decided {
+  nextDraft?: Draft
   undo: () => void
   /** The screenshots that wait for a decision after this one. */
   waiting: readonly Screenshot[]
@@ -76,10 +78,16 @@ export function useReview(run: RunDetails) {
   const { data: conversations = NO_CONVERSATIONS } = useGetConversationsQuery(run.id)
   const holding = conversations.filter(isHoldingUp)
   const myAnswer = useMyAnswer(run)
+
   // A run where only flaky stories changed waits for nobody, but someone can still approve or reject their pictures.
-  const isOptional = run.outcome === "unchanged" && run.changes.some(({ flaky }) => flaky !== null)
+  const isOptional =
+    run.outcome === "unchanged" &&
+    (run.overview ? run.overview.groups.flaky > 0 : run.changes.some(({ flaky }) => flaky !== null))
+
   const isLive = (run.outcome === "review" || isOptional) && !myAnswer
-  const draft = isLive ? saved : EMPTY_DRAFT
+  const raw = isLive ? saved : EMPTY_DRAFT
+  const draft = visibleDraft(raw, run.changes)
+  const total = run.overview && totals(run.overview, raw)
   const { note, mentions = NO_MENTIONS, guests = NO_GUESTS } = draft
   const screenshots = listScreenshots(run.changes)
   const open = screenshots.filter((screenshot) => isShotWaiting(screenshot, draft))
@@ -117,17 +125,24 @@ export function useReview(run: RunDetails) {
     updateDraft(run.id, (current) => {
       const next = change(current)
 
-      return { ...next, counts: countScreenshots(changes, next) }
+      return { ...next, counts: run.overview ? totals(run.overview, next).counts : countScreenshots(changes, next) }
     })
   }
 
   /** Saves a change to the decisions on this device. Taking it back leaves everything else that happened since. */
-  function change(decide: (draft: Draft) => Draft, restore: (draft: Draft) => Draft): Decided {
-    update(decide)
-    const next = decide(draft)
+  function change(
+    decide: (draft: Draft) => Draft,
+    restore: (draft: Draft) => Draft,
+    stories: readonly Change[]
+  ): Decided {
+    const save = (value: Draft) => (run.overview ? recordEdits(value, stories) : value)
+    const apply = (value: Draft) => save(decide(value))
+    update(apply)
+    const next = visibleDraft(apply(raw), run.changes)
 
     return {
-      undo: () => update(restore),
+      undo: () => update((value) => save(restore(value))),
+      nextDraft: apply(raw),
       waiting: screenshots.filter((screenshot) => isShotWaiting(screenshot, next))
     }
   }
@@ -137,7 +152,8 @@ export function useReview(run: RunDetails) {
 
     return change(
       (current) => setVerdicts(current, all, () => verdict),
-      (current) => setVerdicts(current, all, (screenshot) => savedVerdict(draft, screenshot))
+      (current) => setVerdicts(current, all, (screenshot) => savedVerdict(raw, screenshot)),
+      decided.map((item) => item.change)
     )
   }
 
@@ -161,15 +177,17 @@ export function useReview(run: RunDetails) {
       (current) =>
         settled.reduce(
           (next, { change: story }) => setReasons(next, story, () => ({ ...draft.acceptedIssues[story.id] })),
-          setVerdicts(current, all, (screenshot) => savedVerdict(draft, screenshot))
-        )
+          setVerdicts(current, all, (screenshot) => savedVerdict(raw, screenshot))
+        ),
+      decided.map((item) => item.change)
     )
   }
 
   function ignoreIssue(story: Change, issue: Issue, reason: string): Decided {
     return change(
       (current) => setReasons(current, story, (reasons) => ({ ...reasons, [issue.id]: reason })),
-      (current) => setReasons(current, story, (reasons) => omit(reasons, [issue.id]))
+      (current) => setReasons(current, story, (reasons) => omit(reasons, [issue.id])),
+      [story]
     )
   }
 
@@ -205,14 +223,22 @@ export function useReview(run: RunDetails) {
     ),
     /** Those of them that nothing holds up. */
     ready: open.filter((screenshot) => !findAnyBlock(screenshot)),
-    counts: countScreenshots(run.changes, draft),
+    counts: total?.counts ?? countScreenshots(run.changes, draft),
+    readyCount: total?.ready ?? null,
+    edits: listEdits(raw),
+    approveAll(): Decided {
+      const next = approveWindow(raw, run.overview!.seen)
+      update(() => next)
+
+      return { undo: () => update(() => raw), waiting: open.filter((item) => findAnyBlock(item)), nextDraft: next }
+    },
     /** The conversations that someone has to resolve before anyone can approve the run. */
     holding,
     note,
     mentions,
     guests,
-    verdictOf: (story: Change) => verdictOf(story, draft),
-    verdictOfShot: (screenshot: Screenshot) => verdictOfShot(screenshot, draft),
+    verdictOf: (story: Change) => verdictOf(story, visibleDraft(raw, [story])),
+    verdictOfShot: (screenshot: Screenshot) => verdictOfShot(screenshot, visibleDraft(raw, [screenshot.change])),
     isSetAside: (story: Change) => isSetAside(story, draft),
     firstShot: (story: Change) => firstShot(story, draft),
     newIssuesIn: (screenshot: Screenshot) => newIssuesIn(screenshot, draft),
@@ -229,17 +255,7 @@ export function useReview(run: RunDetails) {
     setNote: ({ text, ...people }: Pick<CommentDraft, "guests" | "mentions" | "text">) =>
       update((current) => ({ ...current, note: text, ...people })),
     toSubmission: (): ReviewSubmission => ({
-      verdicts: Object.fromEntries(
-        run.changes.flatMap((story) => {
-          const verdicts = story.shots.flatMap((shot) => {
-            const verdict = verdictOfShot({ change: story, shot }, draft)
-
-            return verdict ? [[shot.id, verdict] as const] : []
-          })
-
-          return verdicts.length > 0 ? [[story.id, Object.fromEntries(verdicts)]] : []
-        })
-      ),
+      ...submissionFor(raw, run.overview ? [] : run.changes),
       acceptedIssues: draft.acceptedIssues,
       note: note.trim(),
       mentions: keepMentioned(note, mentions)
@@ -261,7 +277,7 @@ function setVerdicts(
   screenshots: readonly Screenshot[],
   verdictFor: (screenshot: Screenshot) => Verdict | null | undefined
 ): Draft {
-  const verdicts = mapValues({ ...draft.verdicts }, (byShot) => ({ ...byShot }))
+  const verdicts = { ...draft.verdicts }
 
   for (const screenshot of screenshots) {
     const { change, shot } = screenshot
