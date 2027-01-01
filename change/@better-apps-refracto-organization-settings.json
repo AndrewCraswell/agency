@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Show an organization's name, its email domains, and what new people can do in the settings.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Show only runs that are saved in the new form",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

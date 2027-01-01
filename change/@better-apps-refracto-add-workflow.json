@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Set up a new project with the workflow that takes its pictures.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

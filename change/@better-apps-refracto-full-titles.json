@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Show the names of runs, stories, components, repositories, and branches in full in every list and on every card",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

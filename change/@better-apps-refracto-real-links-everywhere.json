@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Everything in the dashboard that leads to another page is a link now, so it opens in a new tab with a middle click, its address can be copied, and screen readers announce it as a link",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

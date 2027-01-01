@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "`runsIn` can list the versions of the newest runs, which tells whether any has changed without reading one.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

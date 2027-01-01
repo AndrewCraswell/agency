@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Ask people who sign in with GitHub right away whether Refracto may save their approvals, and say in the approval dialog why it needs their permission.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

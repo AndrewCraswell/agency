@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Give each project of a repository a comment and statuses of its own on pull requests, when the dashboard has several projects.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

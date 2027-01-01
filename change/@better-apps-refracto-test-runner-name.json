@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Hide the name of Storybook's test runner from stories, so that they look the way people see them.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

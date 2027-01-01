@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Take pictures of stories that are larger than their window without the page noticing.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

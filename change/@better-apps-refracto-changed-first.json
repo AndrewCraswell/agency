@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Let a farm start with the stories that surely changed while other websites are still asked for their files, and replace a machine that hangs.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

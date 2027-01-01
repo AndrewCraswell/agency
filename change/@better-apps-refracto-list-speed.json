@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Answer the list of runs sooner, and say in a server-timing header how long each step of an answer took",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

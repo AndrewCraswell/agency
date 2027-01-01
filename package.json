@@ -33,7 +33,6 @@
     "change:release": "beachball publish",
     "prepare": "vp config --no-agent",
     "verify:ci": "vp run verify && vp run build && vp run verify:legislation",
-    "verify:refracto": "pnpm --filter \"./packages/refracto*\" verify",
     "guidance:sync": "playbook-sync",
     "guidance:check": "playbook-sync --check",
     "guidance:update": "pnpm update @betterapps/playbook --latest && playbook-sync",

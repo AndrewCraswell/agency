@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "`refracto show <story>` shows everything about one story of the newest run: its pictures, how much each mode changed, its test, and its accessibility issues. In a large picture, `--area` goes to the next change. `refracto open <story>` opens the story in the review app.",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Show the names of projects and teams in full, and let the list of projects take in new runs by itself",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

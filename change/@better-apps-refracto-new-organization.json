@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Set up an organization after the first sign-in.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Report a story as failed when a part of it loads late and then breaks, instead of saving Storybook's error as its picture.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

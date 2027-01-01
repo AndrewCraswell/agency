@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Join parts from a newer version of Refracto, without the fields that this version doesn't know.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Say with a code that a feature isn't there yet",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

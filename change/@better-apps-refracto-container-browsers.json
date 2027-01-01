@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Run Chromium, Firefox, WebKit and Microsoft Edge together in one pinned Linux image.",
-  "packageName": "@better-apps/refracto-container",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

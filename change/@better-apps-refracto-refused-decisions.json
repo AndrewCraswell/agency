@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "The server says why it refuses a decision, and accessibility issues can be ignored before the picture is approved.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

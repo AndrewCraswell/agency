@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Open the review only from the buttons of the pull request comment.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

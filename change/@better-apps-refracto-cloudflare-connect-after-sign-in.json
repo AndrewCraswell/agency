@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Lead people who sign in with GitHub to a step where they can connect their account.",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

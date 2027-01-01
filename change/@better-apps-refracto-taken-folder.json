@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Say that a taken folder may be a project that you can't open, instead of naming another organization.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

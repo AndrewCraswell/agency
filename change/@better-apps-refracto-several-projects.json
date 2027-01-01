@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Say that the hosted dashboard signs people in with WorkOS.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

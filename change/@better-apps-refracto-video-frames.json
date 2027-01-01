@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Show the first frame of a video on a page that is slow to draw, instead of sometimes an old one.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

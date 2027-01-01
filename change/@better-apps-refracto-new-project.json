@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add the page for a new project, where people choose a repository and its Storybook.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Let admins delete a project together with its runs and pictures on a hosted dashboard.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Create projects from a hosted dashboard.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

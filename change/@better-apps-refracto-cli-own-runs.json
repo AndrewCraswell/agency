@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Save this package's own runs for the dashboard.",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

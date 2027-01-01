@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Name the right package for `refracto init` on the page that sets up a project.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

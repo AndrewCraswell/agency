@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "The `refracto` command is in its own package, `@better-apps/refracto-cli`. Install both in a project.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

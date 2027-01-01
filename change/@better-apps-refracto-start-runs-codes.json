@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add the error codes `branchNotFound`, `notStarted`, and `settingsUnreadable`",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

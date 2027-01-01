@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Put the licenses of Node.js and all system libraries into the image, and say where the source code is. The image is now called refracto-capture-linux.",
-  "packageName": "@better-apps/refracto-container",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

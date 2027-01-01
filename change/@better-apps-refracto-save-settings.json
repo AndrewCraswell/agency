@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Runs follow a project's settings: ignore small changes, call a story flaky after several unstable runs, and let new accessibility issues pass. Change them in the review app, which opens a pull request.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

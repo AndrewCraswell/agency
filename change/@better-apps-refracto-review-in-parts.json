@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Load a review in parts, and approve everything that is ready at once",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

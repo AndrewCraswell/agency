@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Let a server hide the address of whoever wrote or reviewed a run, and still tell people apart.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

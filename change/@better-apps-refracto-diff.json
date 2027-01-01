@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Compare any two pictures with `refracto diff`, and save what changed in red.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

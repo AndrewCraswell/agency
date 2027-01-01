@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "See where a picture changed, why a story failed, and what to fix in `refracto status --json`.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

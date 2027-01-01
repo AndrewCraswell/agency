@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Start a run for any branch from the dashboard, and start a failed run again.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

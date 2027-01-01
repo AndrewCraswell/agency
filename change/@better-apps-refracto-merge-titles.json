@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Call a run on main by the title of the pull request that was merged.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

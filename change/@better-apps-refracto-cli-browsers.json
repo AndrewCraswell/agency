@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Show when Refracto is waiting for capture browsers to close.",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

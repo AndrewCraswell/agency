@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "An approval only reads and changes the files of its own components, and is one commit.",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

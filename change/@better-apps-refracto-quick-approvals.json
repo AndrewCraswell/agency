@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Approve thousands of pictures in a moment, and open runs without accessibility checks faster.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

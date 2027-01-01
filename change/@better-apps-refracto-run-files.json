@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "A run is saved in small files that runs share, and a decision only reads and saves what it is about. Runs in the format before aren’t read anymore",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Find runs by branch, author, state, commit, or pull request, page by page, and save the pull request with each run.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

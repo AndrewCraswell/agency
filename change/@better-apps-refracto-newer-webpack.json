@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Leave out stories with the newest webpack, too, which writes its files in another way for newer browsers.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

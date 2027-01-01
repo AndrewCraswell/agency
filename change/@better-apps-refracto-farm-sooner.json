@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Give a farm the stories of a large Storybook seconds sooner, and stop only a few machines when a story stops each one that captures it.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

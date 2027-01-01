@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Say that only guests who already have an account can't be invited yet, instead of all guests.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}
