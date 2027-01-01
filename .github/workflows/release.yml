@@ -53,6 +53,7 @@ jobs:
         run: |
           pnpm exec tsc --project packages/refracto/tsconfig.build.json
           bash packages/refracto/native/build.sh
+          cp packages/refracto-cloudflare/farm-image/Dockerfile packages/refracto/src/farm/{start.mjs,webp.c} packages/refracto/dist/farm/
           node packages/refracto/src/farm/buildMachineProgram.ts packages/refracto/dist/farm/machineProgram.json
           pnpm exec tsc --project packages/refracto-container/tsconfig.build.json
           pnpm --filter @better-apps/refracto-cli run build

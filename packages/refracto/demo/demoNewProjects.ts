@@ -187,6 +187,5 @@ jobs:
     with:
       folder: ${folder || "."}
       dashboard: ${DASHBOARD_URL}
-      capture-on: refracto
 `
 }

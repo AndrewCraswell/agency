@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { isFarmAddress } from "../reviewAddress.ts"
 import { readDomain } from "./organizationDomains.ts"
 import { MOST_PICTURES } from "./source.ts"
 import { REVIEW_GROUPS } from "./storyGroups.ts"
@@ -122,7 +123,7 @@ export const newProjectSchema = z
 
 /** The address ends up in a file that runs in someone's repository, so it has to be one. */
 export const workflowChoiceSchema = z.object({
-  captureOn: z.union([z.literal("refracto"), z.url({ protocol: /^https$/ })]).nullable()
+  captureOn: z.union([z.enum(["refracto", "github"]), z.string().refine(isFarmAddress)]).nullable()
 })
 
 export const organizationChangeSchema = z

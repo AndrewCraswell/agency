@@ -3,9 +3,10 @@ import { orderBy, uniq } from "es-toolkit"
 import { z } from "zod"
 import { readCommitTitle } from "../../commitTitle.ts"
 import type { BranchTip, RunAgainResult, StartWorkflowResult, WorkflowRuns } from "../../contracts/workflowRuns.ts"
+import { findWorkflowRun } from "../../workflowRunId.ts"
 import { activitySchema, isPush } from "./activity.ts"
 import { checkAnswer, describeAnswer, githubApi, githubRequest, lacksPermission, type GithubApiOptions } from "./api.ts"
-import { findWorkflowRun, readGithubRun } from "./run.ts"
+import { readGithubRun } from "./run.ts"
 
 const FORBIDDEN = 403
 const NOT_FOUND = 404

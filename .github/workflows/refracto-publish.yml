@@ -1,7 +1,7 @@
 name: Refracto publish
 
 # Saves each run of the review app and the command line in Cloudflare R2 with its Storybook, for the dashboard.
-# `refracto-dashboard.yml` says why this may have secrets.
+# The dashboard verifies this job’s GitHub identity. No storage keys enter this workflow.
 on:
   workflow_run:
     workflows: [Refracto]
@@ -22,6 +22,7 @@ jobs:
           ${{ fromJSON(vars.REFRACTO_CLI_ADDRESS && '["packages/refracto", "packages/refracto-cli"]' ||
           '["packages/refracto"]') }}
     permissions:
+      id-token: write
       actions: read
       contents: read
       pull-requests: write
@@ -33,18 +34,10 @@ jobs:
       # Refracto runs from its source here. It isn't a dependency of these projects, so its command needs a link.
       install: |
         pnpm install --frozen-lockfile --filter "@better-apps/refracto-cli..." \
-          --filter "@better-apps/refracto-container..." --filter "@repo/refracto-cloudflare..."
+          --filter "@better-apps/refracto-container..."
         # This checkout runs from source. npm releases already contain the encoder.
         if [ "$(jq -r .workflow_run.event "$GITHUB_EVENT_PATH")" != pull_request ]; then
           bash packages/refracto/native/build.sh
         fi
         ln -sf ../../packages/refracto-cli/src/main.ts node_modules/.bin/refracto
-      variables: |
-        R2_BUCKET=${{ vars.REFRACTO_R2_BUCKET }}
-        FORK_STORYBOOKS=${{ vars.REFRACTO_FORK_STORYBOOKS }}
-    secrets:
-      # The account's ID is a secret too, because anyone can read the logs of a public repository.
-      variables: |
-        R2_ACCOUNT_ID=${{ secrets.REFRACTO_R2_ACCOUNT_ID }}
-        R2_ACCESS_KEY_ID=${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY=${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}
+      fork-storybooks: ${{ vars.REFRACTO_FORK_STORYBOOKS == 'true' }}

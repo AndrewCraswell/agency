@@ -176,6 +176,12 @@ describe("the pull request", () => {
     expect(text).toContain(`dashboard: ${ADDRESS}/projects/${shop}`)
   })
 
+  it("writes the explicit GitHub choice in the proposed workflow", async () => {
+    repositories = repositoriesWith()
+    await openPullRequest("ada", "github")
+    expect(proposed[0]?.[2].write(null)).toContain("      capture-on: github\n")
+  })
+
   it("adds a job to the file that another project has, and keeps its line breaks", async () => {
     const file = "jobs:\r\n  blog:\r\n    uses: some/workflow\r\n"
     repositories = repositoriesWith({ ".github/workflows/refracto.yml": file })

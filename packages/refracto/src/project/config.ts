@@ -13,6 +13,7 @@ import { browsers, type CaptureModes } from "../contracts/captureMode.ts"
 import type { Stabilizer } from "../contracts/stabilizer.ts"
 import { writeFunction } from "../engine/pageStabilizers.ts"
 import { isBuiltIn, listStabilizers } from "../engine/stabilizers/list.ts"
+import { captureFarm } from "./captureFarm.ts"
 import { readPackageFile } from "./packageFile.ts"
 
 type Optional = "buildScript" | "farm" | "storybooks" | "workers"
@@ -22,6 +23,7 @@ export type ResolvedConfig = Required<Omit<RefractoConfig, Optional | "browsers"
     modes: CaptureModes
     /** Relative to the project, or null when it has none. */
     configFile: string | null
+    onGithub?: boolean
   }
 
 const adapter = <T extends { name: string }>() =>
@@ -131,9 +133,12 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
   }
 
   const config = parsed.data
+  const choice = process.env.REFRACTO_CAPTURE_ON
+  const onGithub = choice === "github"
+  const farm = choice ? await captureFarm(choice, config.farm, projectDir) : config.farm
 
   // Its machines keep the pictures in the farm, so a review would look for them in the wrong place.
-  if (config.farm && config.blobs) {
+  if (farm && config.blobs) {
     throw new Error(
       `${found?.filepath ?? "The config"} has a problem.\nA farm keeps the pictures itself. Leave out \`blobs\`.`
     )
@@ -149,10 +154,11 @@ export async function loadConfig(projectDir: string): Promise<ResolvedConfig> {
     stabilizers: config.stabilizers ?? {},
     buildScript: config.buildScript,
     runner: config.runner ?? localRunner(),
-    farm: config.farm,
+    farm,
+    ...(onGithub && { onGithub }),
     machines: config.machines ?? 200,
     targetMs: config.targetMs ?? 30_000,
-    blobs: config.blobs ?? config.farm?.images ?? localFolder(),
+    blobs: onGithub ? localFolder() : (config.blobs ?? farm?.images ?? localFolder()),
     records: config.records ?? localFiles(),
     storybooks: config.storybooks,
     reporters: config.reporters ?? [json(), junit()]

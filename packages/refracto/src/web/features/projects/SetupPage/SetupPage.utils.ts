@@ -28,8 +28,8 @@ function shorten({ href, origin }: URL): string {
 /** Says what the workflow needs to know about where the pictures are taken. */
 export function captureOn({ place, address }: Choice): string | null {
   const places = {
-    refracto: "refracto",
-    github: null,
+    refracto: null,
+    github: "github",
     // The address can come from a link that someone else sent, and parsing drops line breaks. So this never writes the text.
     own: isWebAddress(address) ? shorten(new URL(address)) : EXAMPLE_ADDRESS
   }

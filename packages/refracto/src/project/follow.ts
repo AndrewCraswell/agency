@@ -20,6 +20,7 @@ import { isForkBranch } from "../forkBranch.ts"
 import { findProjectId, runAddress, storybookAddress } from "../reviewAddress.ts"
 import { gather, headOf } from "../slicedRun.ts"
 import { loadConfig, type ResolvedConfig } from "./config.ts"
+import { dashboardPublisher } from "./dashboardPublisher.ts"
 import { DATA_DIR, STORYBOOK_DIR } from "./dataDir.ts"
 import { downloadArtifact, nameInArtifacts } from "./downloadArtifact.ts"
 import { saveJoinedRun } from "./merge.ts"
@@ -73,7 +74,7 @@ export async function follow(report: ReportProgress): Promise<string> {
   const repository = read("GITHUB_REPOSITORY")
   const token = read("GITHUB_TOKEN")
   const folder = path.relative(read("GITHUB_WORKSPACE"), process.cwd()).replaceAll(path.sep, "/")
-  const dashboardUrl = read("REFRACTO_ADDRESS")
+  const dashboardUrl = read("REFRACTO_ADDRESS").replace(/\/$/, "")
 
   const github = { repository, readToken: async () => token, apiUrl: process.env.GITHUB_API_URL }
 
@@ -86,10 +87,10 @@ export async function follow(report: ReportProgress): Promise<string> {
 
   await followRun({
     ...place,
-    // The config opens the storage, so this fails when a key is missing.
-    config: await loadConfig(process.cwd()).catch(<Failure>(error: Failure) =>
-      failOnPullRequest(error, "this run", place)
-    ),
+    // Storage access belongs to the dashboard. Use only the trusted checkout for project settings.
+    config: await loadConfig(process.cwd())
+      .then(dashboardPublisher(dashboardUrl, folder, place.run.id))
+      .catch(<Failure>(error: Failure) => failOnPullRequest(error, "this run", place)),
     artifactId: nameInArtifacts(folder),
     dashboardUrl,
     report

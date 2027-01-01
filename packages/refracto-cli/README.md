@@ -40,14 +40,34 @@ The others need a project with Refracto, and say so. More commands for the dashb
 
 ## Add Refracto to a repository
 
-`refracto init` finds the Storybook, shows what it would add, and adds it after a yes:
+Run `refracto init` and choose where to take and compare screenshots. Use the arrow keys to move, Enter to choose and
+Esc to cancel. If the repository has several Storybooks, choose one first.
 
-- The packages, with the package manager of the project.
-- `refracto.config.ts` next to the project's `package.json`.
-- `.github/workflows/refracto.yml`, or one more job in it when another project has it already.
+- **Refracto’s worker farm** is selected by default. Sign in if prompted. Refracto looks up the dashboard project for
+  the repository and Storybook folder. If it can’t find a match, enter the project URL.
+- **GitHub Actions runners** run the same image on GitHub. You can use this option without an account or dashboard.
+- **Your own worker farm** prompts for the HTTPS address of your farm. Remote farms use the dashboard project to
+  identify the organization and Storybook.
 
-It never changes a file that is there, except to add that job. With several Storybooks in the repository, it asks which
-one you mean. Without a terminal, `--yes` agrees to everything and `--cwd` names the folder.
+Before installing anything, Refracto shows the destination, packages, settings and workflow. Confirm to install the
+packages, create `refracto.config.ts` and add a job to `.github/workflows/refracto.yml`. Existing jobs are left alone.
+To publish runs, add the [dashboard publishing workflow](../refracto/action/README.md#a-dashboard-for-your-team)
+separately. The processing choice does not change storage.
+
+### Unattended setup
+
+Use `--yes` to skip prompts and `--cwd` to select a Storybook folder. For a farm, pass `--dashboard` or use a signed-in
+account with a matching project. Unattended setup never opens a browser. These examples show the default farm,
+standalone GitHub processing and a self-hosted farm.
+
+```sh
+refracto init --yes --dashboard https://app.refracto.dev/projects/shop
+refracto init --yes --capture-on github
+refracto init --yes --capture-on https://farm.example.com --dashboard https://review.example.com/projects/shop
+```
+
+You can also combine `--capture-on github` with `--dashboard`. Without `--yes`, `--capture-on` skips the choice of
+machines and keeps the final confirmation.
 
 ## Which Refracto it uses
 

@@ -4,8 +4,9 @@ import { expect, it, onTestFinished } from "vite-plus/test"
 import { summarizeRun } from "../engine/gate.ts"
 import { createProject, outcomeOf } from "../fixtures/fakeProject.ts"
 import { createFakeViteStorybook } from "../fixtures/fakeStorybook.ts"
-import { startLocalFarm } from "../fixtures/localFarm.ts"
+import { startLocalFarm, launchTestMachine } from "../fixtures/localFarm.ts"
 import { startHost } from "../fixtures/startHost.ts"
+import { coordinateMachine } from "./githubMachine.ts"
 import { readMachineProgram } from "./machineProgram.ts"
 
 /** So little time that a run gets all of its machines. */
@@ -176,3 +177,35 @@ it("captures the current Storybook on successive runs", async () => {
   expect(outcomeOf(run, "calm/default")).toMatchObject({ visual: { status: "unchanged" } })
   expect(outcomeOf(run, "busy/default")).toMatchObject({ visual: { status: "changed" } })
 }, 60_000)
+
+it("compares with the runner's approved image inside the farm process and returns the changed PNG", async () => {
+  const project = await createProject()
+  const initial = await project.run({ button: 'root.innerHTML="<h1>Before</h1>"' })
+  await project.acceptEverything(initial)
+
+  const run = await project.run(
+    { button: 'root.innerHTML="<h1>After</h1>"' },
+    {
+      farm: async () =>
+        coordinateMachine(
+          { ...HURRY, machines: 1, program: await readMachineProgram() },
+          project.blobs,
+          (address, program) => {
+            const child = launchTestMachine(address, program)
+
+            return {
+              child,
+              stop: async () => {
+                child.kill()
+              }
+            }
+          }
+        )
+    }
+  )
+
+  expect(summarizeRun(run)).toMatchObject({ changed: 1, failed: 0 })
+  const outcome = outcomeOf(run, "button/default")
+  expect(outcome).toMatchObject({ visual: { status: "changed", comparison: { status: "different" } } })
+  expect(await project.blobs.read(outcome?.status === "captured" ? outcome.visual.image : "")).not.toBeNull()
+})

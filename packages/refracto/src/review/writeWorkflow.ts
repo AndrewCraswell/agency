@@ -1,3 +1,5 @@
+import type { WorkflowChoice } from "./model.ts"
+
 const ACTION = "betterapps-hq/refracto-action/.github/workflows/review.yml@v0"
 const USUAL_INDENT = "  "
 
@@ -22,14 +24,12 @@ const TRIGGER_PARTS = /^(\s*)(- )?(.*?)(\s+#.*)?$/
 /** The name of a trigger as a whole, not as a part of a path or another name. */
 const HAS_MANUAL_START = new RegExp(`(?:^|[\\s,{[])(["']?)${MANUAL_START}\\1\\s*(?:[,:}\\]]|$)`)
 
-export interface WorkflowOptions {
+export interface WorkflowOptions extends WorkflowChoice {
   /** Empty for the top of the repository. */
   folder: string
   mainBranch: string
   /** Null when the runs stay on GitHub. */
   dashboardUrl: string | null
-  /** "refracto" for Refracto's machines, or the address of someone's own. Null for those of GitHub. */
-  captureOn: string | null
   /** What installs the packages, where the workflow can't tell. */
   install?: string
   /** What has to run each time before the Storybook is built. */
@@ -191,12 +191,6 @@ function writeNewFile(options: WorkflowOptions): WorkflowLine[] {
     // Lets people start a run from the dashboard.
     `  ${MANUAL_START}:`,
     "",
-    "permissions:",
-    "  contents: read",
-    "  actions: read",
-    // The dashboard knows by it which repository a run comes from.
-    ...(options.dashboardUrl ? ["  id-token: write"] : []),
-    "",
     "jobs:"
   ]
 
@@ -220,6 +214,11 @@ function writeJob(options: WorkflowOptions, name: string, indent: string): Workf
 
   return [
     plain(`${indent}${name}:`),
+    // Each job can be added to a workflow whose other projects run standalone.
+    plain(`${indent.repeat(2)}permissions:`),
+    plain(`${indent.repeat(3)}contents: read`),
+    plain(`${indent.repeat(3)}actions: read`),
+    ...(dashboardUrl ? [plain(`${indent.repeat(3)}id-token: write`)] : []),
     plain(`${indent.repeat(2)}uses: ${ACTION}`),
     ...(lines.length > 0 ? [plain(`${indent.repeat(2)}with:`)] : []),
     ...lines

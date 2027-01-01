@@ -988,11 +988,12 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 
 1. **Find what changed.** A package takes part when it has a `refracto.config.ts`, and it or something it depends on changed.
 2. **Build once.** One machine builds the Storybook. The image from `@better-apps/refracto-container` arrives in the meantime.
-3. **Capture.** The same machine captures up to 400 pictures. When there are more, it shares the Storybook with others, one
-   for each 150 pictures and up to 16.
+3. **Capture.** One runner coordinates capture and comparison on the dashboard's farm by default. An HTTPS farm URL
+   selects another farm. With `capture-on: github`, GitHub runners start the farm image locally and split large runs
+   into parts. Standalone setup writes this setting explicitly.
 4. **Join the parts.** `refracto ci merge` checks that every planned story has exactly one result, because a story that nobody
    captured would otherwise pass. The check fails while something needs a review.
-5. **Save the run.** A second workflow runs at the same time. It puts the Storybook in R2 as soon as it is built, and the
+5. **Save the run.** A second workflow runs at the same time. It sends the Storybook to the dashboard API as soon as it is built, and the
    run and its images when they are done. It links to both from the pull request, with two statuses and one comment, which
    every later run updates. The comment first says "Taking pictures". Then it shows the stories to look at, the most urgent
    first, and the first few with their pictures before and after. At its top is a card that says how the run is going,
@@ -1003,8 +1004,9 @@ The publisher's `authorize` method leaves room for an answer without fixing one 
 6. **Approve.** In the dashboard, or on a computer with `refracto run` and `refracto open`. Either way the approval becomes a
    commit with the new baselines, which starts the check again.
 
-**Forks.** The first workflow has no secrets, so anyone's pull request can run it. The second has the keys to R2, and GitHub
-always runs it with the code on the main branch. To it, a pull request's results are only data: GitHub says which branch and
+**Forks.** The first workflow has no secrets, so anyone's pull request can run it. GitHub runs the second with
+code from the default branch. The dashboard checks the publishing job's GitHub identity and writes to R2 through its
+own binding. Neither workflow receives R2 keys. The publisher treats pull request results as data. GitHub says which branch and
 commit they belong to, and every run gets a new ID, so none can replace another. Refracto checks every value in a part, and
 refuses approvals, links that run code, and values it doesn't know, such as a new status. One bad value could otherwise keep
 the dashboard from showing any run. It drops fields that it doesn't know, so a pull request that adds one to the results can

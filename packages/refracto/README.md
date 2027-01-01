@@ -753,7 +753,8 @@ Deleting a project asks first. Where nobody can answer, such as in a script, it 
   accident. `edit` takes the same options, and its `--teams` names all teams that have the project from now on.
 - `create --folder` names the Storybook when the repository has several. `--repository` names another repository, and
   `--organization` the organization when you are in several.
-- `setup --capture-on refracto` takes pictures on Refracto's machines. Without it, the workflow takes them itself.
+- `setup` uses the dashboard's farm by default. Choose `setup --capture-on github` for GitHub runners or give
+  `--capture-on` the HTTPS address of your own farm.
 - `create`, `setup`, and `usage` read the repository with [your GitHub account](#connect-github).
 
 `projects --json` has the `waitingRuns`, the `newestRun`, and `needsSetup` for each project. `projects show --json` has
@@ -1114,8 +1115,10 @@ Baselines belong to one rendering environment: the system, the browser version, 
 developer's PC and a CI machine usually have separate baselines. To share them, capture in one image on every computer
 with [`@better-apps/refracto-container`](../refracto-container/README.md).
 
-On GitHub, one `uses:` line runs all of this in your pull requests. [Refracto for CI](action/README.md) shows how to set
-it up. One machine captures up to 400 pictures. Larger Storybooks get a machine for every 150, up to 16.
+[Refracto for CI](action/README.md) shows how to check your pull requests on GitHub. The workflow uses the dashboard's
+farm by default. For [standalone setup](../refracto-cli/README.md#add-refracto-to-a-repository), choose GitHub Actions
+in `refracto init` or pass `--capture-on github`. One GitHub runner captures up to 400 pictures. Larger Storybooks get a
+runner for every 150, up to 16.
 
 In this repository, `.github/workflows/refracto.yml` calls the same workflow for every package that has a
 `refracto.config.ts` when it, or something it depends on, changes. Run it on `main` once after you add a package, so
@@ -1125,6 +1128,9 @@ A pull request captures only [the stories that can have changed](#capture-only-w
 
 To split a run yourself, give each machine a part with `refracto run --build-dir <folder> --part 1/4`. Then copy every
 machine's `.refracto/parts` folder to one place and run `refracto ci merge` there. It has the same exit codes.
+
+[Choose where to capture](action/README.md#choose-where-to-capture) for each project. The farm and GitHub runners use
+the same image. For projects with a dashboard, a separate trusted job publishes through its API using GitHub identity.
 
 To review pull requests in the browser, host the review app with
 [`@repo/refracto-cloudflare`](../refracto-cloudflare/README.md).

@@ -1,6 +1,6 @@
-import type { DeletableObjects } from "@better-apps/refracto/contracts/objectStore"
-import { RetentionPolicy } from "@better-apps/refracto/retentionPolicy"
-import { manifestKey } from "./storybookManifest.ts"
+import type { DeletableObjects } from "../contracts/objectStore.ts"
+import { RetentionPolicy } from "../retentionPolicy.ts"
+import { manifestKey } from "./storybookKeys.ts"
 
 const folder = (number: number) => `published-storybooks/${number}/`
 

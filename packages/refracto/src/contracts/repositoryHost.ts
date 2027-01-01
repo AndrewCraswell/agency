@@ -33,7 +33,7 @@ export interface RepositoryHost {
    * Returns the repository of the run that sent this proof, or null when the proof isn't real, is too old, or is for another
    * server than `audience`. Rejects when it can't be read or the service isn't answering.
    */
-  checkProof(proof: string, audience: string): Promise<Repository | null>
+  checkProof(this: void, proof: string, audience: string, purpose?: "capture" | "publish"): Promise<Repository | null>
   /** Opens a repository's files. The service checks what the token's owner may do, and names them in each commit. */
   files(token: string, repository: string): BranchFiles
   /** Opens pull requests in a repository, in the name of the token's owner. */

@@ -503,7 +503,7 @@ it.each([
   }
 
   await writeFile("event.json", JSON.stringify({ repository: { full_name: "shop/web" }, workflow_run: run }))
-  await writeFile("refracto.config.mjs", `throw new Error("R2_SECRET_ACCESS_KEY is missing.")`)
+  await writeFile("refracto.config.mjs", `throw new Error("The project config is invalid.")`)
 
   const environment = {
     GITHUB_API_URL: github.api.apiUrl,
@@ -518,7 +518,7 @@ it.each([
 
   Object.entries(environment).forEach(([name, value]) => vi.stubEnv(name, value))
 
-  await expect(follow(() => undefined)).rejects.toThrow("R2_SECRET_ACCESS_KEY is missing.")
+  await expect(follow(() => undefined)).rejects.toThrow("The project config is invalid.")
   expect(github.statuses).toEqual({ [status]: "error, Refracto couldn’t save this run. Open the log to see why." })
   expect(github.links[status]).toBe(LOG)
 })

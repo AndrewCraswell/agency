@@ -3,12 +3,21 @@ import { writeFileSafely } from "@better-apps/refracto/adapters/files"
 import { CommandError } from "@better-apps/refracto/commandError"
 import { runCommand } from "@better-apps/refracto/project/processes"
 import { findTextStream, print, printJson } from "../output.ts"
-import { drawSetup, drawStorybooks, type SetupPart, type SetupView } from "../screens/drawSetup.ts"
+import { captureQuestion, drawSetup, drawChoice, type SetupPart, type SetupView } from "../screens/drawSetup.ts"
 import { STOPPED_EXIT_CODE } from "../stoppedExitCode.ts"
 import { askForKey, openLines, sized } from "../terminal/askForKey.ts"
 import { readTerminal } from "../terminal/readTerminal.ts"
 import type { Terminal } from "../terminal/terminal.ts"
-import { chooseNear, findRepository, findStorybooks, planSetup, type SetupPlan } from "./planSetup.ts"
+import { chooseCapture, describeCapture, type CaptureFlags } from "./chooseCapture.ts"
+import {
+  chooseNear,
+  findRepository,
+  findStorybooks,
+  planSetup,
+  type CaptureSettings,
+  type SetupFile,
+  type SetupPlan
+} from "./planSetup.ts"
 
 const FRAME_MS = 100
 
@@ -24,13 +33,13 @@ const CANCEL_KEYS = new Set(["escape", "q"])
 /** Runs a program of the project the way that people type it. */
 const RUNNERS = { bun: "bunx", npm: "npx", pnpm: "pnpm exec", yarn: "yarn" }
 
-export interface InitFlags {
+export interface InitFlags extends CaptureFlags {
   json?: boolean
   yes?: boolean
 }
 
 /** Adds Refracto to a repository, after someone has seen what it adds. Returns the exit code. */
-export async function init({ json = false, yes = false }: InitFlags): Promise<number> {
+export async function init({ json = false, yes = false, ...flags }: InitFlags): Promise<number> {
   const root = await findRepository(process.cwd())
   const here = toFolder(path.relative(root, process.cwd()))
   const storybooks = chooseNear(await findStorybooks(root), here)
@@ -55,7 +64,7 @@ export async function init({ json = false, yes = false }: InitFlags): Promise<nu
     })
   }
 
-  const folder = storybooks.length === 1 ? storybooks[0]! : await askWhich(storybooks, terminal)
+  const folder = storybooks.length === 1 ? storybooks[0]! : await askWhich("Which Storybook?", storybooks, terminal)
 
   if (folder === null) {
     return STOPPED_EXIT_CODE
@@ -72,10 +81,25 @@ export async function init({ json = false, yes = false }: InitFlags): Promise<nu
     })
   }
 
+  const files = [plan.config]
+  let capture: CaptureSettings | null = null
+
+  if (plan.workflow.write) {
+    const askPlace = () => askWhich(captureQuestion.question, captureQuestion.choices, terminal)
+    capture = await chooseCapture(flags, root, folder, canAsk ? askPlace : null)
+
+    if (!capture) {
+      return STOPPED_EXIT_CODE
+    }
+
+    files.push({ path: plan.workflow.path, content: plan.workflow.write(capture) })
+  }
+
   const view: SetupView = {
     name: folder === "" ? path.basename(root) : folder,
     step: isThere ? "done" : "ask",
     parts,
+    ...(capture && { capture: describeCapture(capture) }),
     note: plan.wrongPlaywright
       ? `Refracto needs Playwright 1.62, and this project has ${plan.wrongPlaywright}. Change it before the first run.`
       : null,
@@ -88,15 +112,16 @@ export async function init({ json = false, yes = false }: InitFlags): Promise<nu
   }
 
   if (!isThere) {
-    await add(plan, view, terminal)
+    await add(plan, files, view, terminal)
   }
 
   if (json) {
     printJson({
       folder: folder || ".",
+      ...(capture && { captureOn: capture.captureOn, dashboard: capture.dashboardUrl }),
       added: {
         packages: plan.packages,
-        files: [plan.config, plan.workflow].flatMap(({ path: file, content }) => (content === null ? [] : [file]))
+        files: files.flatMap(({ path: file, content }) => (content === null ? [] : [file]))
       },
       note: view.note,
       next: view.next.map(({ command }) => command)
@@ -109,10 +134,10 @@ export async function init({ json = false, yes = false }: InitFlags): Promise<nu
 }
 
 function listParts({ packages, config, workflow }: SetupPlan): SetupPart[] {
-  const file = (label: string, { path: value, content }: SetupPlan["config"]): SetupPart => ({
+  const file = (label: string, value: string, exists: boolean): SetupPart => ({
     label,
     values: [value],
-    state: content === null ? "there" : "planned"
+    state: exists ? "there" : "planned"
   })
 
   return [
@@ -121,8 +146,8 @@ function listParts({ packages, config, workflow }: SetupPlan): SetupPart[] {
       values: packages.length > 0 ? packages : ["@better-apps/refracto"],
       state: packages.length > 0 ? "planned" : "there"
     },
-    file("Settings", config),
-    file("Workflow", workflow)
+    file("Settings", config.path, config.content === null),
+    file("Workflow", workflow.path, workflow.write === null)
   ]
 }
 
@@ -140,8 +165,8 @@ function listNext({ folder, manager }: SetupPlan, here: string): SetupView["next
 }
 
 /** Adds the packages first, because that is what can fail. Then nothing else has changed. */
-async function add(plan: SetupPlan, view: SetupView, terminal: Terminal): Promise<void> {
-  const { config, folder, isWorkspaceRoot, manager, packages, root, workflow } = plan
+async function add(plan: SetupPlan, files: SetupFile[], view: SetupView, terminal: Terminal): Promise<void> {
+  const { folder, isWorkspaceRoot, manager, packages, root } = plan
   const screen = showProgress({ ...view, step: "adding", parts: view.parts.map(start) }, terminal)
 
   try {
@@ -158,7 +183,7 @@ async function add(plan: SetupPlan, view: SetupView, terminal: Terminal): Promis
       }
     }
 
-    for (const { path: file, content } of [config, workflow]) {
+    for (const { path: file, content } of files) {
       if (content !== null) {
         await writeFileSafely(path.join(root, file), content)
       }
@@ -201,7 +226,11 @@ function askToAdd(view: SetupView, terminal: Terminal): Promise<boolean> {
   )
 }
 
-async function askWhich(folders: readonly string[], terminal: Terminal): Promise<string | null> {
+async function askWhich<Value extends string>(
+  question: string,
+  choices: readonly Value[],
+  terminal: Terminal
+): Promise<Value | null> {
   let chosen = 0
 
   const isChosen = await ask(
@@ -215,17 +244,17 @@ async function askWhich(folders: readonly string[], terminal: Terminal): Promise
         j: 1,
         pageup: -10,
         pagedown: 10,
-        home: -folders.length,
-        end: folders.length
+        home: -choices.length,
+        end: choices.length
       }
 
       const step = new Map(Object.entries(steps)).get(key) ?? 0
-      chosen = Math.min(folders.length - 1, Math.max(0, chosen + step))
+      chosen = Math.min(choices.length - 1, Math.max(0, chosen + step))
     },
-    (now) => drawStorybooks({ folders: folders.map((folder) => folder || "."), chosen }, now)
+    (now) => drawChoice({ question, choices: choices.map((value) => value || "."), chosen }, now)
   )
 
-  return isChosen ? folders[chosen]! : null
+  return isChosen ? choices[chosen]! : null
 }
 
 /** Shows something until someone agrees or stops. Other keys can change what it shows. */

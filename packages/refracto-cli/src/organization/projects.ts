@@ -10,6 +10,7 @@ import { quoteName } from "../repeatOption.ts"
 import { confirmChange, saveChange, type ConfirmFlags } from "../saveChange.ts"
 import { drawGroups } from "../screens/drawGroups.ts"
 import type { Row } from "../screens/drawRows.ts"
+import { readCaptureOn } from "../setup/readCaptureOn.ts"
 import { systemKeys } from "../signIn/keyStore.ts"
 import { readTerminal } from "../terminal/readTerminal.ts"
 import { describeAge, firstLine } from "../viewRun.ts"
@@ -222,11 +223,7 @@ export async function setUpProject(
   { json, captureOn = null }: JsonFlag & { captureOn?: string | null | undefined },
   keys = systemKeys
 ): Promise<void> {
-  if (captureOn !== null && captureOn !== "refracto" && !/^https:\/\/\S+$/.test(captureOn)) {
-    throw new CommandError("--capture-on takes refracto, or the address of your own capture service with https.", {
-      code: "invalidOption"
-    })
-  }
+  const choice = readCaptureOn(captureOn)
 
   await saveChange({ json }, async () => {
     const dashboard = await openDashboard(name, keys)
@@ -235,7 +232,7 @@ export async function setUpProject(
 
     const response = await account.ask(`/api/projects/${project.id}/pull-request`, {
       method: "POST",
-      body: { captureOn }
+      body: choice
     })
 
     const { number, url } = needPullRequest(await dashboard.read(response, pullRequestSchema), {

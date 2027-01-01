@@ -61,3 +61,9 @@ export const RECENT_RUNS = 50
 
 /** For something that nobody can undo. */
 export const YES = { type: "boolean", description: "Do it without asking. Needed when nobody can answer" } as const
+
+export const CAPTURE_ON = {
+  type: "string",
+  valueHint: "place",
+  description: "Use refracto (default), github or the HTTPS address of your capture service"
+} as const
