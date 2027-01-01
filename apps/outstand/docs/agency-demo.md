@@ -12,4 +12,4 @@ The demo opens Today for Bloom Agency. It shares no client records with the orig
 4. Open **Reports**, filter by a previous month and view the client’s copy. Start a draft for the current month. Choose a layout, enter a goal and select measures. Use **Download PDF** for a local file.
 5. Change the selected workspace, then reopen the demo to check your selection. Choose **Account** and **Return to original sample** to switch back.
 
-At creation the demo has six clients, 276 posts, 70 conversations and 42 reports. Historical numbers are simulated. Saving a change affects this sample. No live social publishing, ad spend, email delivery or billing is required.
+At creation the demo has six clients, 276 posts, 70 conversations and 42 reports. Each client starts with a published post in the current month so you can try report suggestions from the first day. Historical numbers are simulated. Saving a change affects this sample. No live social publishing, ad spend, email delivery or billing is required.
