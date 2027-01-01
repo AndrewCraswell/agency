@@ -508,5 +508,7 @@ export function busiestSlot(posts: Post[]) {
     slots.set(p.date, group)
   }
 
-  return [...slots.values()].sort((a, b) => b.length - a.length)[0]?.[0]
+  const published = (group: Post[]) => Number(group.every((post) => post.status === "Published"))
+
+  return [...slots.values()].sort((a, b) => b.length - a.length || published(a) - published(b))[0]?.[0]
 }

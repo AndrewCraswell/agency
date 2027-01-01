@@ -5,9 +5,22 @@ import { configureDelivery } from "../src/application/reportDrafts.ts"
 import { setRecurrence, deliverySchedules } from "../src/application/reportRecurrence.ts"
 import { matchingRequest } from "../src/connections/request.ts"
 import { emptyOrganization, hasValidReferences } from "../src/domain/model.ts"
-import { createPost, captionMeter } from "../src/domain/posts.ts"
+import { busiestSlot, createPost, captionMeter } from "../src/domain/posts.ts"
 import { measurementPeriod } from "../src/domain/reportSnapshot.ts"
 import { hourlyPlacement, weekWindow } from "../src/planner/calendar.ts"
+
+await test("a busy week prioritizes volume and breaks ties in favor of unfinished posts", () => {
+  const sent = { date: "2027-01-01T00:00", status: "Published" }
+  const next = { date: "2027-01-20T09:00", status: "Scheduled" }
+  const history = Array.from({ length: 6 }, () => ({ ...sent }))
+  const upcoming = Array.from({ length: 6 }, () => ({ ...next }))
+
+  assert.equal(busiestSlot([...history, ...upcoming]), upcoming[0])
+  assert.equal(busiestSlot([...upcoming, ...history]), upcoming[0])
+  assert.equal(busiestSlot([...history, ...upcoming, sent]), history[0])
+  assert.equal(busiestSlot([sent]), sent)
+  assert.equal(busiestSlot([]), undefined)
+})
 
 await test("calendar positions preserve later bookings across an hour boundary", () => {
   assert.deepEqual(

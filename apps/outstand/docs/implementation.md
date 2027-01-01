@@ -38,6 +38,8 @@ On a client’s Today page, Coming up previews four posts. Choose See all to exp
 
 The filters on Today count up to three priorities shown there. Choose **View all** to page through outstanding issues. Filtering changes the visible list and starts at the first page. Open **All commitments** to expand a client’s posting targets.
 
+The compact Planner preview opens the time slot with the most posts. When two slots have the same count, it favors the one with work left to publish.
+
 In **Planner**, drag a post to a new time or focus its card and press **M**. Check the date and time before saving. The planner warns about conflicts on the same account. In **List**, filter by account, label or text and select matching posts. The selection toolbar stays below the scrolling rows. Depending on their status, you can change labels, reschedule, submit for review or delete drafts. Export the filtered list to CSV.
 
 **Today** brings overdue and upcoming work together across clients. Open a priority to act on it. With **All clients** selected, **Suggest drafts** starts with the client who has the largest weekly shortfall and published material to draw from. When available, the suggestions include a text post alongside a photo. Recent activity links back to the affected work.
