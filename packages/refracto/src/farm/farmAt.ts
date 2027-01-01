@@ -143,7 +143,7 @@ interface SessionParts {
   machines: number
 }
 
-function openSession({ ask, askForNews, objects, machines }: SessionParts): FarmSession {
+export function openSession({ ask, askForNews, objects, machines }: SessionParts): FarmSession {
   const askSafely = retrying(ask)
   let laterFiles: Uint8Array | null = null
   // A large upload can keep the farm waiting for the next request.

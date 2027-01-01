@@ -5,7 +5,7 @@ const MOST_DELETED = 1000
 
 /** Stands in for a bucket that is connected to a Worker. It lists two objects at a time. */
 export function memoryBucket(): R2Bucket {
-  const objects = new Map<string, { etag: string; value: Uint8Array }>()
+  const objects = new Map<string, { etag: string; value: Uint8Array; customMetadata?: Record<string, string> }>()
   let saves = 0
 
   return {
@@ -14,16 +14,20 @@ export function memoryBucket(): R2Bucket {
       const stored = objects.get(key)
 
       return stored
-        ? { etag: stored.etag, arrayBuffer: async () => new Uint8Array(stored.value.slice(0, range?.length)).buffer }
+        ? {
+            etag: stored.etag,
+            ...(stored.customMetadata && { customMetadata: stored.customMetadata }),
+            arrayBuffer: async () => new Uint8Array(stored.value.slice(0, range?.length)).buffer
+          }
         : null
     },
-    async put(key, value, { onlyIf }) {
+    async put(key, value, { onlyIf, customMetadata }) {
       if (onlyIf && ("etagMatches" in onlyIf ? objects.get(key)?.etag !== onlyIf.etagMatches : objects.has(key))) {
         return null
       }
 
       saves += 1
-      const saved = { etag: String(saves), value }
+      const saved = { etag: String(saves), value, ...(customMetadata && { customMetadata }) }
       objects.set(key, saved)
 
       return saved

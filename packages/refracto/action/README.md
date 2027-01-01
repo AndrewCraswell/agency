@@ -4,8 +4,9 @@
 your Storybook and compares it with an approved picture. This repository runs it in your pull requests. The check fails
 until someone approves what changed.
 
-It runs on your own build machines and needs no account, no secret, and no cloud storage. Everyone captures in the same
-Linux image, so your computer and the build machine draw the same pixels.
+By default, the workflow uses the capture farm configured on your dashboard. For standalone setup, select GitHub Actions
+in `refracto init` or run `refracto init --yes --capture-on github`. GitHub runners can take and compare screenshots
+without a Refracto account or a farm.
 
 Your Storybook can use any builder, such as Vite, webpack, or Rsbuild. The workflow builds it with your own script, such
 as `build-storybook`. You need Node 24 or later.
@@ -43,7 +44,8 @@ With npm, use `npm install --save-dev` and `npx`.
 
 ## GitHub Actions
 
-Add `.github/workflows/refracto.yml`:
+For a standalone project, add `.github/workflows/refracto.yml` as shown below. If you already have a standalone workflow
+without `capture-on`, add `capture-on: github` under `with` before upgrading.
 
 ```yaml
 name: Refracto
@@ -55,9 +57,15 @@ on:
   # Lets people start a run from a dashboard, or on GitHub.
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   refracto:
     uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
+    with:
+      capture-on: github
 ```
 
 The runs on `main` capture every story and keep the results. A pull request then captures only the stories that load
@@ -80,16 +88,40 @@ To check several projects, add a job for each one with its own `folder`.
 
 Yarn 2 and later need `corepack enable` in both `install` and `before-build`, because later runs skip `install`.
 
-## A dashboard for your team
+## Choose where to capture
 
-Nothing above needs a server. If you host Refracto's dashboard, a second workflow saves every run for it and comments on
-the pull request. People can open the Storybook from there as soon as it is built, while pictures are still being taken.
-The same comment then links to the review.
+The optional `capture-on` input selects the compute for each project.
 
-Add `.github/workflows/refracto-dashboard.yml`. It needs the name of the first workflow under `workflows:`:
+| Value                | Where the browsers and image comparison run                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `refracto` (default) | The farm configured on the dashboard. The workflow uses one GitHub runner to coordinate the farm.          |
+| `github`             | Each GitHub runner starts the farm image locally with Docker. GitHub splits large runs across its runners. |
+| An HTTPS origin      | Your own farm at that address, using the organization and project from the dashboard.                      |
+
+For GitHub, set `farm-image` to a public farm image pinned by digest to skip building it from the project's capture
+image. For either remote option, give the calling job `id-token: write` alongside its read permissions. Register the
+repository and project on the farm. Fork pull requests run on GitHub because they cannot use the farm's identity token.
 
 ```yaml
-name: Refracto dashboard
+jobs:
+  refracto:
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
+    with:
+      dashboard: https://refracto.example.com/projects/shop
+```
+
+## A dashboard for your team
+
+Add this separate file as `.github/workflows/refracto-publish.yml` on your default branch. The name is part of the
+dashboard's authorization check. Use the name of the capture workflow under `workflows`. Use the same `folder` in both
+jobs.
+
+```yaml
+name: Refracto publish
 
 on:
   workflow_run:
@@ -103,26 +135,18 @@ jobs:
       contents: read
       pull-requests: write
       statuses: write
+      id-token: write
     uses: betterapps-hq/refracto-action/.github/workflows/dashboard.yml@v0
     with:
-      address: https://refracto.example.com
-      variables: |
-        BUCKET=refracto
-    secrets:
-      variables: |
-        BUCKET_KEY=${{ secrets.BUCKET_KEY }}
+      address: https://refracto.example.com/projects/shop
 ```
 
-The variables have one `NAME=value` in each line. Your `refracto.config.ts` reads them to open the stores for `blobs`,
-`records`, and `storybooks`, which the dashboard reads too. Without `storybooks`, only the runs are saved.
+The publishing job runs trusted code from the default branch. It checks the artifacts, uploads through the dashboard API
+and links the review from the pull request. GitHub issues a short-lived identity token for the project address. The
+dashboard checks the repository, project folder, event and workflow identities before it opens the project's storage.
+Keep bucket keys out of GitHub publishing jobs and project configuration.
 
-`folder`, `install`, and `node-version` work as above. Use the same `folder` as in the first workflow.
-
-- **Keep the two workflows apart.** The first one runs the code of a pull request, so never give it a secret. GitHub
-  takes the second one from your main branch, and it runs nothing from the pull request.
-- **The Storybook of a fork isn't saved**, because its code could read the others at the same address. Its pictures are.
-  If your dashboard gives each run an address of its own, turn on `takesForks` in the store for `storybooks`.
-- **It uses a second machine while the first one works.** That is free in public repositories.
+Set `fork-storybooks: true` only when every preview has its own isolated origin. Fork screenshots work without it.
 
 ## Approve a change
 

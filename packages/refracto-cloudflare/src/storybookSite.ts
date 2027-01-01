@@ -1,8 +1,9 @@
 import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapters/projectObjects"
+import { manifestKey, START_PAGE } from "@better-apps/refracto/adapters/storybookKeys"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 import { readCookie, writeCookie } from "./cookies.ts"
-import { manifestKey, readAsset, START_PAGE } from "./storybookManifest.ts"
+import { readAsset } from "./storybookManifest.ts"
 
 const PASS = "refracto-pass"
 

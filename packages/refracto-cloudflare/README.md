@@ -4,30 +4,20 @@ Keeps [Refracto](../refracto/README.md)'s images, runs, and Storybooks in Cloudf
 Cloudflare Workers. A team can then review a pull request in the browser, without running anything themselves. It can
 also [capture on many machines at once](#capture-on-a-farm).
 
-## Keep images and runs in R2
+## Publish through the dashboard
 
-```ts
-import { defineConfig } from "@better-apps/refracto"
-import { localFiles } from "@better-apps/refracto/adapters/localFiles"
-import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
-import { projectFiles } from "@better-apps/refracto/adapters/projectObjects"
-import { r2 } from "@repo/refracto-cloudflare/r2"
-import { storybooksIn } from "@repo/refracto-cloudflare/storybooksIn"
+Use the [two GitHub workflows](../refracto/action/README.md#a-dashboard-for-your-team) with the dashboard's HTTPS
+address. The existing dashboard Worker handles publication at `/api/publish` or `/projects/<id>/api/publish`. It writes
+through its R2 binding. The customer repository needs no storage keys. Approved baseline manifests stay in Git.
 
-const bucket = r2({ accountId, bucket: "refracto", accessKeyId, secretAccessKey })
-const objects = projectFiles(bucket, { organization: "acme", project: "shop" })
+Deploy the dashboard before switching the publishing workflow. In single-project mode set `REPOSITORY_ID` to the numeric
+GitHub repository ID to pin the repository across name reuse. Shared dashboards use the ID stored for each project. The
+repository folder must match the project. For the repository root use `.` in the Worker settings.
 
-export default defineConfig({
-  blobs: imagesIn(objects),
-  records: { ...localFiles(), ...runsIn(objects) },
-  storybooks: storybooksIn(objects)
-})
-```
-
-The approved baselines stay in git. The keys come from an R2 API token that can read and write objects in this one
-bucket. Everything of a project is in one folder, `<organization>/<project>/`, and nothing that Refracto does for this
-project can reach outside of it. Both are IDs that you choose once: up to 20 small letters and digits. They can't change
-later, because the files don't move along.
+For `capture-on: github`, deploy only the dashboard and storage. For the default (`refracto`), also set the dashboard's
+`FARM_ADDRESS` to the HTTPS origin of the [farm](#capture-on-a-farm). A self-hosted farm can also be selected with its
+HTTPS origin directly. Configure the project and repository on that farm. The dashboard's `/api/capture` route supplies
+the project identifiers after checking GitHub identity. It cannot write runs.
 
 See [PR storage and compression](retention.md) for the latest Storybook, review history and maintenance settings.
 
@@ -44,6 +34,7 @@ See [PR storage and compression](retention.md) for the latest Storybook, review 
 | `ORGANIZATION` and `PROJECT_ID`               | The two IDs from the config above                                                                                                                                                                                                                                |
 | `PROJECT`                                     | The project's name in its Refracto config, or in its `package.json`                                                                                                                                                                                              |
 | `REPOSITORY`                                  | The owner and the name on GitHub, such as `ada/shop`                                                                                                                                                                                                             |
+| `REPOSITORY_ID`                               | The numeric GitHub repository ID, available from `gh api repos/ada/shop --jq .id`                                                                                                                                                                                |
 | `FOLDER`                                      | The project's folder in the repository                                                                                                                                                                                                                           |
 | `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` | From the GitHub App below. The second one is a secret                                                                                                                                                                                                            |
 | `SIGN_IN_SECRET`                              | A random text with at least 32 characters that encrypts the cookies. A secret                                                                                                                                                                                    |
@@ -89,7 +80,7 @@ failed. Keep the dashboard of one project until then.
 
 With `SIGN_IN` set to `workos`, one dashboard serves many organizations. People sign in through
 [WorkOS](https://workos.com) with GitHub, Google, or a code by email. The Worker finds each project in its own database,
-so it doesn't need `ORGANIZATION`, `PROJECT`, `REPOSITORY`, and `FOLDER`. It needs these instead:
+so it doesn't need `ORGANIZATION`, `PROJECT`, `REPOSITORY`, `REPOSITORY_ID`, and `FOLDER`. It needs these instead:
 
 | Name               | What it is                                                                                         |
 | ------------------ | -------------------------------------------------------------------------------------------------- |
@@ -278,6 +269,9 @@ Use the same immutable reference for the container and the Worker binding `FARM_
 `RENDERER_MANIFEST`. The probe launches all four browsers and measures the pixels of the environment test page. Deploy
 the manifest and image together. A mismatch stops the run. Without a manifest the farm measures the live browsers before
 selecting work.
+
+The following setup applies to custom farm integrations that publish directly to the farm. The GitHub publishing
+workflow always uses the dashboard API, ignores custom `publishReview` hooks and needs no farm publishing key.
 
 For indexed publishing, initialize a dedicated D1 database with [farm-index.sql](farm-index.sql) and bind it as
 `IMAGES`. Give the Worker a separate `PUBLISH_KEY` secret. Keep this key out of PR jobs, farm clients and containers.

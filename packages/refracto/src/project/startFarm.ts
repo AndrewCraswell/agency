@@ -5,7 +5,7 @@ import type { ResolvedConfig } from "./config.ts"
 
 /** Opens the run and uploads the machines' program. */
 export async function startFarm(
-  farm: CaptureFarm,
+  farm: Pick<CaptureFarm, "open">,
   { machines, targetMs, modes }: Pick<ResolvedConfig, "machines" | "targetMs" | "modes">,
   isPartial: boolean,
   browserCounts: BrowserCounts

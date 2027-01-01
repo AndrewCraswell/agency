@@ -173,6 +173,12 @@ it("opens the pull request with the workflow, or says who stands in the way", as
   expect(text).toContain("#12 | https://github.com/contoso/shop/pull/12")
   expect(state.captureOn).toBe("refracto")
 
+  await read(() => setUpProject(undefined, { captureOn: "github" }, keys))
+  expect(state.captureOn).toBe("github")
+
+  await read(() => setUpProject(undefined, {}, keys))
+  expect(state.captureOn).toBeNull()
+
   await expect(setUpProject(undefined, { captureOn: "http://contoso.com" }, keys)).rejects.toMatchObject({
     code: "invalidOption"
   })

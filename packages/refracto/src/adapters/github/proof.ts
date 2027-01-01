@@ -36,7 +36,11 @@ export async function requestGithubProof(audience: string, environment: NodeJS.P
   return { value: answerSchema.parse(await response.json()).value, validMs: VALID_MS }
 }
 
-export async function checkGithubProof(proof: string, audience: string): Promise<Repository | null> {
+export async function checkGithubProof(
+  proof: string,
+  audience: string,
+  purpose: "publish" | "capture" = "capture"
+): Promise<Repository | null> {
   const claims = await readNote(proof, audience)
 
   if (!claims) {
@@ -45,5 +49,43 @@ export async function checkGithubProof(proof: string, audience: string): Promise
 
   const { repository, repository_id: id } = claimsSchema.parse(claims)
 
+  if (purpose === "publish" && !canPublish(repository, claims)) {
+    return null
+  }
+
   return { host: "github.com", id, path: repository }
+}
+
+/** Only the trusted default-branch publisher may submit runs, including runs from forks. */
+function canPublish(repository: string, claims: NonNullable<Awaited<ReturnType<typeof readNote>>>) {
+  const result = z
+    .object({
+      event_name: z.literal("workflow_run"),
+      ref: z.string().startsWith("refs/heads/"),
+      workflow_ref: z.string(),
+      job_workflow_ref: z.string()
+    })
+    .safeParse(claims)
+
+  if (!result.success) {
+    return false
+  }
+
+  const { ref, workflow_ref, job_workflow_ref } = result.data
+  const root = repository + "/.github/workflows/"
+
+  if (workflow_ref !== root + "refracto-publish.yml@" + ref) {
+    return false
+  }
+
+  if (
+    job_workflow_ref !== root + "refracto-dashboard.yml@" + ref &&
+    !/^betterapps-hq\/refracto-action\/\.github\/workflows\/dashboard\.yml@(?:refs\/tags\/v\d+(?:\.\d+\.\d+)?|[a-f0-9]{40})$/.test(
+      job_workflow_ref
+    )
+  ) {
+    return false
+  }
+
+  return true
 }

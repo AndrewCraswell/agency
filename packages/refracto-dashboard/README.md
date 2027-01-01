@@ -3,6 +3,14 @@
 The settings of <https://app.refracto.dev>. `.github/workflows/refracto-deploy.yml` updates it once every test on `main`
 has passed. To host a dashboard of your own, see [`packages/refracto-cloudflare`](../refracto-cloudflare/README.md).
 
+## Capture and publish
+
+`REFRACTO_CAPTURE_ON` selects `refracto` (default), `github`, or a self-hosted HTTPS farm origin. Set the repository
+variable `REFRACTO_FARM` before deploying to provide the default remote farm. For GitHub compute, optionally set
+`REFRACTO_FARM_IMAGE` to a digest-pinned farm image. Configure `REFRACTO_ADDRESS` and `REFRACTO_CLI_ADDRESS` for
+publishing. The publisher uses GitHub OIDC. The separate deployment and retention workflows still need their own
+credentials.
+
 ## Give GitHub access
 
 Once, and again when the token expires:

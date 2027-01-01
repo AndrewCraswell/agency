@@ -40,10 +40,11 @@ it("opens from the card of a project that waits for its workflow", async () => {
 it("writes the file for the machines that someone chose", async () => {
   const { page } = await openApp(PAGE, { source: withoutWorkflow() })
 
-  await expect.poll(() => readNewFile(page)).toContain("capture-on: refracto")
+  await expect.poll(() => readNewFile(page)).toContain("dashboard:")
+  await expect.poll(() => readNewFile(page)).not.toContain("capture-on")
 
   await page.getByRole("radio", { name: /GitHub’s machines/ }).check()
-  await expect.poll(() => readNewFile(page)).not.toContain("capture-on")
+  await expect.poll(() => readNewFile(page)).toContain("capture-on: github")
 
   await page.getByRole("radio", { name: /Your own cloud/ }).check()
   await expect.poll(() => button(page, "Open pull request").isDisabled()).toBe(true)
@@ -95,7 +96,7 @@ describe("the pull request", () => {
 
     await button(page, "Update pull request").click()
     await expect.poll(pathOf(page)).toBe(`${PAGE}/first-run`)
-    expect(openSetupPullRequest).toHaveBeenCalledExactlyOnceWith("checkin", { captureOn: null })
+    expect(openSetupPullRequest).toHaveBeenCalledExactlyOnceWith("checkin", { captureOn: "github" })
   })
 
   it("leaves the way over GitHub's own editor when an admin has to allow it", async () => {

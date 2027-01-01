@@ -16,6 +16,10 @@ interface Claims {
   nbf?: number
   repository?: string
   repository_id?: string
+  event_name?: string
+  ref?: string
+  workflow_ref?: string
+  job_workflow_ref?: string
 }
 
 const shop = { host: "github.com", id: "74", path: "ada/shop" }
@@ -108,4 +112,25 @@ it("asks again at once when GitHub didn't answer", async () => {
 
   await expect(checkGithubProof(await sign(), FARM)).rejects.toThrow("GitHub is down.")
   expect(await checkGithubProof(await sign(), FARM)).toEqual(shop)
+})
+
+it("reserves publishing for the repository's workflow_run job and approved reusable workflow", async () => {
+  const ref = "refs/heads/main"
+
+  const publisher = {
+    event_name: "workflow_run",
+    ref,
+    workflow_ref: "ada/shop/.github/workflows/refracto-publish.yml@" + ref,
+    job_workflow_ref: "ada/shop/.github/workflows/refracto-dashboard.yml@" + ref
+  }
+
+  const verify = async (changes: Claims) => checkGithubProof(await sign({ ...publisher, ...changes }), FARM, "publish")
+  expect(await verify({})).toEqual(shop)
+  expect(
+    await verify({ job_workflow_ref: "betterapps-hq/refracto-action/.github/workflows/dashboard.yml@refs/tags/v0" })
+  ).toEqual(shop)
+  expect(await verify({ event_name: "pull_request" })).toBeNull()
+  expect(await verify({ workflow_ref: "ada/shop/.github/workflows/other.yml@" + ref })).toBeNull()
+  expect(await verify({ job_workflow_ref: "eve/action/.github/workflows/dashboard.yml@" + ref })).toBeNull()
+  expect(await verify({ aud: "https://other.example.com" })).toBeNull()
 })

@@ -1,9 +1,5 @@
+import { ASSETS, MANIFESTS, START_PAGE, manifestKey } from "@better-apps/refracto/adapters/storybookKeys"
 import type { DeletableObjects, ObjectStore } from "@better-apps/refracto/contracts/objectStore"
-
-export const START_PAGE = "index.html"
-export const ASSETS = "storybook-assets/"
-const MANIFESTS = "storybooks/"
-export const manifestKey = (run: string) => `${MANIFESTS}${run}/manifest.json`
 
 /** Only a completed upload publishes this mapping. Asset names come from hashes, never from a requested path. */
 async function readManifest(objects: ObjectStore, key: string) {

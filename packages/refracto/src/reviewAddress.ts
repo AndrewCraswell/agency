@@ -17,3 +17,22 @@ export function storybookAddress(dashboardUrl: string, runId: string): string {
 export function storyAddress(address: string, storyId: string): string {
   return `${address}/${encodeURIComponent(storyId)}`
 }
+
+/** Farm routes are relative to the server origin. Never put credentials or query strings into a workflow. */
+export function isFarmAddress(value: string): boolean {
+  const url = URL.parse(value)
+
+  return url?.protocol === "https:" && url.origin === value.replace(/\/$/, "")
+}
+
+/** A single-project dashboard uses its origin. Shared dashboards include the project ID. */
+export function dashboardAddress(value: string): string | null {
+  const url = URL.parse(value)
+  const address = value.replace(/\/$/, "")
+
+  return url?.protocol === "https:" &&
+    /^\/(?:projects\/[a-z0-9]{1,20}\/?)?$/.test(url.pathname) &&
+    address === (url.origin + url.pathname).replace(/\/$/, "")
+    ? address
+    : null
+}

@@ -5,6 +5,8 @@ as the change they describe.
 
 ## Index
 
+[Refracto CI](../packages/refracto/action/README.md) covers capture on GitHub or a farm and publishing through the dashboard.
+
 [Refracto PR storage and compression](../packages/refracto-cloudflare/retention.md) covers retention, review evidence and R2 maintenance.
 
 Legislation workspace documentation: [web](../apps/legislation-web/docs/README.md),

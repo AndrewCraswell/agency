@@ -219,7 +219,7 @@ export interface ProjectSetup {
 
 /** What Refracto writes into the workflow. */
 export interface WorkflowChoice {
-  /** "refracto" for Refracto's machines, or the address of someone's own. Null for those of GitHub. */
+  /** Null omits the input and uses the dashboard's farm. An explicit choice is "github", "refracto" or an HTTPS farm URL. */
   captureOn: string | null
 }
 

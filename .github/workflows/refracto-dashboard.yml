@@ -4,11 +4,7 @@ name: Refracto dashboard
 # that run, on `workflow_run`. So the Storybook can be opened as soon as it is built, while pictures are still being taken.
 # Each release copies this to a public repository (see packages/refracto/action), so nothing here may name a file of this one.
 #
-# This runs for pull requests from forks too, and it has secrets. That is safe because GitHub always takes the workflow and the
-# code from the main branch. What the pull request built and captured is only data here: nothing from it runs, and
-# `refracto ci follow` checks it before it saves it.
-#
-# The job that calls this has to allow `actions: read`, `contents: read`, `pull-requests: write`, and `statuses: write`.
+# This job runs trusted default-branch code. Only validated data comes from the capture workflow.
 on:
   workflow_call:
     inputs:
@@ -28,13 +24,16 @@ on:
         description: The version of Node. Refracto needs 24 or later.
         type: string
         default: "24"
-      variables:
-        description: What `refracto.config.ts` reads to save runs, such as a bucket's name. Lines of `NAME=value`.
-        type: string
-        default: ""
-    secrets:
-      variables:
-        description: The same for values that nobody may see, such as the keys of a bucket.
+      fork-storybooks:
+        description: Publish fork previews only on isolated per-run origins.
+        type: boolean
+        default: false
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+  statuses: write
+  id-token: write
 
 jobs:
   save:
@@ -88,14 +87,7 @@ jobs:
       - name: Save the run and its Storybook
         working-directory: ${{ inputs.folder }}
         env:
-          VARIABLES: ${{ inputs.variables }}
-          SECRETS: ${{ secrets.variables }}
+          FORK_STORYBOOKS: ${{ inputs.fork-storybooks }}
           GITHUB_TOKEN: ${{ github.token }}
           REFRACTO_ADDRESS: ${{ inputs.address }}
-        run: |
-          # Only this step gets the secrets, so no package can read them while it is installed. GitHub hides them in the log.
-          sed -n 's/^[^=]*=\(..*\)$/::add-mask::\1/p' <<< "$SECRETS"
-          while IFS= read -r line; do
-            if [[ $line == *=?* ]]; then export "${line?}"; fi
-          done <<< "$VARIABLES"$'\n'"$SECRETS"
-          refracto ci follow
+        run: refracto ci follow

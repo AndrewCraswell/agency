@@ -1,12 +1,11 @@
 import { spawn } from "node:child_process"
-import { createServer } from "node:http"
 import { fileURLToPath } from "node:url"
-import { isString } from "es-toolkit"
 import { onTestFinished } from "vite-plus/test"
 import { answerObject } from "../farm/answerObject.ts"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "../farm/coordinator.ts"
 import { farmAt } from "../farm/farmAt.ts"
 import { readProjectPath } from "../farm/projectPath.ts"
+import { serveMachine } from "../farm/serveMachine.ts"
 import { waitForObject } from "../farm/waitForObject.ts"
 import { memoryObjects } from "./memoryObjects.ts"
 
@@ -44,21 +43,7 @@ export async function startLocalFarm({ losesMachine = false, processors = 2 } = 
       return response
     })
 
-    const machine = spawn(
-      process.execPath,
-      ["--import", `data:text/javascript,${encodeURIComponent(USE_OUR_PLAYWRIGHT)}`, START],
-      {
-        env: {
-          ...process.env,
-          REFRACTO_FARM: link,
-          REFRACTO_PROGRAM: program,
-          REFRACTO_RENDERER: "test image",
-          REFRACTO_PAGES: String(processors)
-        },
-        stdio: ["ignore", "ignore", "inherit"]
-      }
-    )
-
+    const machine = launchTestMachine(link, program, processors)
     machine.once("exit", (code) => {
       const ending = `It ended with code ${code}.`
 
@@ -129,38 +114,26 @@ export async function startLocalFarm({ losesMachine = false, processors = 2 } = 
   }
 }
 
-/** Serves what a web-style function answers. Returns the address. */
-async function serve(answer: (request: Request) => Promise<Response>): Promise<string> {
-  const server = createServer(async (incoming, outgoing) => {
-    const chunks: Uint8Array[] = await incoming.toArray()
+async function serve(answer: (request: Request) => Promise<Response>) {
+  const server = await serveMachine(answer)
+  onTestFinished(server.close)
 
-    const request = new Request(new URL(incoming.url ?? "/", `http://${incoming.headers.host}`), {
-      method: incoming.method,
-      headers: Object.entries(incoming.headers).flatMap(([name, value]) => (value ? [[name, String(value)]] : [])),
-      ...(chunks.length > 0 && { body: Buffer.concat(chunks) })
-    })
+  return server.address
+}
 
-    const response = await answer(request)
-    outgoing.writeHead(response.status, Object.fromEntries(response.headers))
-
-    for await (const chunk of response.body ?? []) {
-      outgoing.write(chunk)
+export function launchTestMachine(link: string, program: string, processors = 2) {
+  return spawn(
+    process.execPath,
+    ["--import", `data:text/javascript,${encodeURIComponent(USE_OUR_PLAYWRIGHT)}`, START],
+    {
+      env: {
+        ...process.env,
+        REFRACTO_FARM: link,
+        REFRACTO_PROGRAM: program,
+        REFRACTO_RENDERER: "test image",
+        REFRACTO_PAGES: String(processors)
+      },
+      stdio: ["ignore", "ignore", "inherit"]
     }
-
-    outgoing.end()
-  })
-
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
-  onTestFinished(() => {
-    server.closeAllConnections()
-    server.close()
-  })
-
-  const address = server.address()
-
-  if (!address || isString(address)) {
-    throw new Error("The farm for tests didn't get a port.")
-  }
-
-  return `http://127.0.0.1:${address.port}`
+  )
 }

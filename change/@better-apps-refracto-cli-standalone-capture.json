@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "Choose where to process screenshots during init. The default is Refracto’s worker farm. Use --capture-on for unattended setup.",
+  "packageName": "@better-apps/refracto-cli",
+  "email": "email not defined",
+  "dependentChangeType": "patch"
+}

@@ -48,6 +48,11 @@ export interface SetupFile {
   content: string | null
 }
 
+export interface CaptureSettings {
+  captureOn: string
+  dashboardUrl: string | null
+}
+
 export interface SetupPlan {
   /** The top of the repository. */
   root: string
@@ -58,7 +63,7 @@ export interface SetupPlan {
   packages: readonly string[]
   isWorkspaceRoot: boolean
   config: SetupFile
-  workflow: SetupFile
+  workflow: { path: string; write: ((capture: CaptureSettings) => string) | null }
   /** The version of Playwright that the project has, when it doesn't fit. */
   wrongPlaywright: string | null
 }
@@ -182,20 +187,20 @@ export async function planSetup(root: string, folder: string): Promise<SetupPlan
     },
     workflow: {
       path: WORKFLOW_PATH,
-      content:
+      write:
         existing !== null && hasJobFor(existing, folder)
           ? null
-          : joinLines(
-              writeWorkflow({
-                folder,
-                mainBranch,
-                // The published workflow can't send its runs to a dashboard yet.
-                dashboardUrl: null,
-                captureOn: null,
-                existing,
-                ...describeInstall(manager, hasModernYarn)
-              })
-            )
+          : (capture) =>
+              joinLines(
+                writeWorkflow({
+                  folder,
+                  mainBranch,
+                  dashboardUrl: capture.dashboardUrl,
+                  captureOn: capture.captureOn === "refracto" ? null : capture.captureOn,
+                  existing,
+                  ...describeInstall(manager, hasModernYarn)
+                })
+              )
     },
     wrongPlaywright: playwright !== undefined && !fitsPlaywright(playwright) ? playwright : null
   }

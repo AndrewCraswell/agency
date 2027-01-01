@@ -18,6 +18,7 @@ export default defineConfig({
     env: {
       BUCKET: bindings.r2({ name: "refracto" }),
       ASSETS: bindings.assets(),
+      ...(process.env.REFRACTO_FARM && { FARM_ADDRESS: bindings.text(process.env.REFRACTO_FARM) }),
       ADDRESS: bindings.text("https://app.refracto.dev"),
       STORYBOOK_ADDRESS: bindings.text("https://*.refracto.page"),
       // Several organizations and projects. People sign in with WorkOS.

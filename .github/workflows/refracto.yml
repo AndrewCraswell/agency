@@ -65,7 +65,9 @@ jobs:
       # changes the image, it is built here once and stays in the cache.
       - name: Look for the image in the registry
         id: image
-        if: steps.packages.outputs.list != '[]'
+        if:
+          steps.packages.outputs.list != '[]' && !vars.REFRACTO_FARM_IMAGE && (vars.REFRACTO_CAPTURE_ON == 'github' ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository))
         run: |
           if ! node packages/refracto-container/src/cli.ts published; then
             echo "name=$(node packages/refracto-container/src/cli.ts name)" >> "$GITHUB_OUTPUT"
@@ -93,9 +95,16 @@ jobs:
       fail-fast: false
       matrix:
         folder: ${{ fromJSON(needs.prepare.outputs.packages) }}
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     uses: ./.github/workflows/refracto-review.yml
     with:
       folder: ${{ matrix.folder }}
+      capture-on: ${{ vars.REFRACTO_CAPTURE_ON || 'refracto' }}
+      dashboard: ${{ matrix.folder == 'packages/refracto-cli' && vars.REFRACTO_CLI_ADDRESS || vars.REFRACTO_ADDRESS }}
+      farm-image: ${{ vars.REFRACTO_FARM_IMAGE }}
       image-cache: ${{ needs.prepare.outputs.image }}
       # Refracto runs from its source here. It isn't a dependency of its own review app, so its commands need a link.
       install: |

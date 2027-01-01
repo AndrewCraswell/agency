@@ -12,6 +12,7 @@ const settings = {
   PROJECT_ID: "shop",
   PROJECT: "@contoso/shop",
   REPOSITORY: "ada/shop",
+  REPOSITORY_ID: "74",
   FOLDER: "apps/shop",
   SIGN_IN_SECRET: "a-long-random-text-that-is-only-for-this-test"
 }

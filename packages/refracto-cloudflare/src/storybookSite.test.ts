@@ -2,11 +2,12 @@ import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { projectFiles, projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import { ASSETS, manifestKey } from "@better-apps/refracto/adapters/storybookKeys"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { r2Binding } from "./r2Binding.ts"
-import { ASSETS, manifestKey, pruneAssets, readAsset } from "./storybookManifest.ts"
+import { pruneAssets, readAsset } from "./storybookManifest.ts"
 import { storybooksIn } from "./storybooksIn.ts"
 import { storybookSite } from "./storybookSite.ts"
 

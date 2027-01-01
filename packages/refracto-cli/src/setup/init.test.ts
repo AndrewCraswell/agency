@@ -8,11 +8,23 @@ import { WORKFLOW_PATH } from "@better-apps/refracto/review/workflowPath"
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { prepareComputer } from "../fixtures/dashboard.ts"
 import { otherTerminals } from "../fixtures/terminals.ts"
+import { findProject } from "../project/findProject.ts"
+import { login } from "../signIn/login.ts"
+import { readSignIn } from "../signIn/savedSignIn.ts"
+import { askAddress } from "../terminal/askAddress.ts"
 import { openKeyboard } from "../terminal/keyboard.ts"
 import { readSize, readTerminal } from "../terminal/readTerminal.ts"
 import { init } from "./init.ts"
 
 // Tests have no keyboard, no terminal, and nothing to install from. Git and the files are real.
+vi.mock("../project/findProject.ts")
+
+vi.mock("../signIn/login.ts")
+
+vi.mock("../signIn/savedSignIn.ts", { spy: true })
+
+vi.mock("../terminal/askAddress.ts")
+
 vi.mock("../terminal/keyboard.ts", { spy: true })
 
 vi.mock("../terminal/readTerminal.ts", { spy: true })
@@ -31,6 +43,8 @@ let installed: { command: string; folder: string }[] = []
 let installResult = { code: 0, output: "" }
 
 beforeEach(() => {
+  vi.mocked(readSignIn).mockResolvedValue(null)
+  vi.mocked(login).mockClear()
   installed = []
   installResult = { code: 0, output: "" }
   vi.mocked(readTerminal).mockResolvedValue({ ...otherTerminals.noColor, isInteractive: false })
@@ -92,11 +106,95 @@ const storybook = (folder: string) => ({
 const shop = { ...storybook(""), "package-lock.json": "{}" }
 const monorepo = { "package.json": "{}", "pnpm-lock.yaml": "", ...storybook("apps/web"), ...storybook("apps/admin") }
 
+describe("where screenshots run", () => {
+  const dashboard = "https://app.refracto.dev/projects/shop"
+
+  it("defaults to Refracto, signs in and connects the selected Storybook", async () => {
+    const { read, root, readOutput } = await prepare(monorepo)
+    const signIn = { address: "https://app.refracto.dev", token: "private", endsAt: "2099-01-01" }
+    vi.mocked(readSignIn).mockResolvedValueOnce(null).mockResolvedValueOnce(signIn)
+    vi.mocked(findProject).mockResolvedValueOnce({ name: "Shop", id: "shop", folder: "apps/web", organization: null })
+    press("down", "return", "return", "return")
+
+    expect(await init({})).toBe(0)
+    expect(readOutput()).toContain("Where should Refracto process screenshots?")
+    expect(login).toHaveBeenCalledOnce()
+    expect(findProject).toHaveBeenCalledWith(signIn, path.join(root, "apps/web"), expect.any(Number))
+    const workflow = await read(WORKFLOW_PATH)
+    expect(workflow).toContain("dashboard: " + dashboard)
+    expect(workflow).toContain("id-token: write")
+    expect(workflow).not.toContain("capture-on")
+    expect(workflow).not.toContain(signIn.token)
+  })
+
+  it("offers standalone GitHub runners without requiring a dashboard", async () => {
+    const { read } = await prepare(shop)
+    press("down", "return", "return")
+    expect(await init({})).toBe(0)
+    const workflow = await read(WORKFLOW_PATH)
+    expect(workflow).toContain("capture-on: github")
+    expect(workflow).not.toContain("dashboard:")
+    expect(workflow).not.toContain("id-token:")
+  })
+
+  it("asks separately for the self-hosted farm and dashboard", async () => {
+    const { read } = await prepare(shop)
+    vi.mocked(askAddress).mockResolvedValueOnce("https://farm.example").mockResolvedValueOnce(dashboard)
+    press("end", "return", "return")
+    expect(await init({})).toBe(0)
+    const workflow = await read(WORKFLOW_PATH)
+    expect(workflow).toContain("capture-on: https://farm.example")
+    expect(workflow).toContain("dashboard: " + dashboard)
+  })
+
+  it.each([undefined, "refracto", "github", "https://farm.example"])(
+    "sets up %s without a terminal or browser",
+    async (captureOn) => {
+      const { read, readOutput } = await prepare(shop)
+      expect(await init({ yes: true, json: true, dashboard, captureOn })).toBe(0)
+      expect(JSON.parse(readOutput())).toMatchObject({ captureOn: captureOn ?? "refracto", dashboard })
+      const workflow = await read(WORKFLOW_PATH)
+      expect(workflow).toContain("dashboard: " + dashboard)
+
+      const override = workflow.match(/capture-on: (.+)/)?.[1]
+      expect(override).toBe(captureOn === "refracto" ? undefined : captureOn)
+      expect(login).not.toHaveBeenCalled()
+    }
+  )
+
+  it("skips just the destination question when given a flag", async () => {
+    const { readOutput } = await prepare(shop)
+    press("escape")
+    expect(await init({ captureOn: "github" })).toBe(130)
+    expect(readOutput()).not.toContain("Where should Refracto process screenshots?")
+    expect(readOutput()).toContain("GitHub Actions will take and compare screenshots")
+    expect(installed).toEqual([])
+  })
+
+  it("requires a dashboard for unattended farm setup before installing anything", async () => {
+    await prepare(shop)
+    await expect(init({ yes: true })).rejects.toMatchObject({ code: "projectNeeded" })
+    expect(installed).toEqual([])
+  })
+
+  it.each([
+    { captureOn: "local" },
+    { captureOn: "http://farm.example" },
+    { captureOn: "https://farm.example/path" },
+    { dashboard: "https://name:secret@dashboard.example" },
+    { dashboard: dashboard + "?token=secret" }
+  ])("rejects invalid workflow settings %o", async (flags) => {
+    await prepare(shop)
+    await expect(init({ yes: true, ...flags })).rejects.toMatchObject({ code: "invalidOption" })
+    expect(installed).toEqual([])
+  })
+})
+
 describe("what it adds", () => {
   it("adds the packages, the settings, and the workflow", async () => {
     const { root, read, readOutput } = await prepare(shop)
 
-    expect(await init({ yes: true })).toBe(0)
+    expect(await init({ yes: true, captureOn: "github" })).toBe(0)
     expect(installed).toEqual([
       { command: `npm install --save-dev ${[...PACKAGES, PLAYWRIGHT].join(" ")}`, folder: root }
     ])
@@ -109,13 +207,14 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  actions: read
-
 jobs:
   refracto:
+    permissions:
+      contents: read
+      actions: read
     uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
+    with:
+      capture-on: github
 `)
     expect(readOutput()).toContain("npx refracto run")
   })
@@ -130,7 +229,7 @@ jobs:
     }
 
     const { read } = await prepare(files)
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
     const workflow = await read(WORKFLOW_PATH)
     const { readOutput } = await prepareComputer()
 
@@ -145,14 +244,15 @@ jobs:
     const { read, root } = await prepare(monorepo)
 
     process.chdir("apps/web")
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
     process.chdir("../admin")
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
     const workflow = await read(WORKFLOW_PATH)
 
     expect(workflow).toContain("  web:\n")
     expect(workflow).toContain("  admin:\n")
     expect(workflow).toContain("folder: apps/admin")
+    expect(workflow.match(/capture-on: github/g)).toHaveLength(2)
     expect(installed.map(({ folder }) => path.relative(root, folder))).toEqual([
       path.join("apps", "web"),
       path.join("apps", "admin")
@@ -176,7 +276,7 @@ jobs:
     ["Bun", { "bun.lock": "" }, "bun add --dev @", "install: bun install --frozen-lockfile"]
   ])("uses the package manager of the project: %s", async (_name, files, command, line) => {
     const { read } = await prepare({ ...storybook(""), ...files })
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
 
     expect(installed[0]?.command).toContain(command)
     // YAML has quotes around a value with spaces.
@@ -189,7 +289,7 @@ jobs:
       "package.json": `{ "devDependencies": { "playwright": "^1.50.0" } }`
     })
 
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
 
     expect(installed[0]?.command).not.toContain("playwright")
     expect(readOutput()).toContain("this project has ^1.50.0")
@@ -206,7 +306,7 @@ jobs:
     const { root } = await prepare(shop)
     installResult = { code: 1, output: "Fetching\nThe registry isn't answering" }
 
-    await expect(init({ yes: true })).rejects.toMatchObject({
+    await expect(init({ yes: true, captureOn: "github" })).rejects.toMatchObject({
       code: "installFailed",
       message: expect.stringContaining("The registry isn't answering")
     })
@@ -225,7 +325,7 @@ describe("a project that installs its own packages", () => {
       "docs/package-lock.json": "{}"
     })
 
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
 
     expect(installed).toEqual([
       { command: `npm install --save-dev ${[...PACKAGES, PLAYWRIGHT].join(" ")}`, folder: path.join(root, "docs") }
@@ -240,7 +340,7 @@ describe("a project that installs its own packages", () => {
       "docs/.yarnrc.yml": "nodeLinker: node-modules"
     })
 
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
 
     expect(await read(WORKFLOW_PATH)).toContain("corepack enable && yarn install --immutable")
   })
@@ -252,7 +352,7 @@ describe("which Storybook", () => {
     await runOrFail("git", ["add", "."], root)
     await rm(path.join(root, "old"), { recursive: true })
 
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
 
     expect(await read("apps/web/refracto.config.ts")).toContain("containerRunner()")
   })
@@ -260,14 +360,14 @@ describe("which Storybook", () => {
   it("takes the one that the folder belongs to", async () => {
     const { read, clearOutput } = await prepare({ ...monorepo, "apps/web/src/index.ts": "" }, "apps/web/src")
     clearOutput()
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
 
     expect(await read("apps/web/refracto.config.ts")).toContain("containerRunner")
   })
 
   it("asks when there are several, and then says how to get there", async () => {
     const { read, readOutput } = await prepare(monorepo)
-    press("down", "return", "return")
+    press("down", "return", "down", "return", "return")
 
     expect(await init({})).toBe(0)
     expect(await read("apps/web/refracto.config.ts")).toContain("containerRunner")
@@ -296,7 +396,7 @@ describe("which Storybook", () => {
       "templates/library/package.json": `{ "name": "{{name}}", {{dependencies}} }`
     })
 
-    await init({ yes: true })
+    await init({ yes: true, captureOn: "github" })
 
     expect(await read("apps/web/refracto.config.ts")).toContain("containerRunner")
   })

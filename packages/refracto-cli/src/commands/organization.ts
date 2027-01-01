@@ -1,7 +1,15 @@
 import { defineCommand as defineGroup } from "citty"
 import { defineCommand } from "../defineCommand.ts"
 import { readChoice } from "../readOption.ts"
-import { NEW_PEOPLE_ROLES, OPENS_TO, ORGANIZATION_OF, PROJECT_AUDIENCES, ROLES, YES } from "./sharedArguments.ts"
+import {
+  CAPTURE_ON,
+  NEW_PEOPLE_ROLES,
+  OPENS_TO,
+  ORGANIZATION_OF,
+  PROJECT_AUDIENCES,
+  ROLES,
+  YES
+} from "./sharedArguments.ts"
 
 const TEAM = { type: "positional", required: true, description: "The name or ID of a team" } as const
 
@@ -187,11 +195,7 @@ export const projects = defineGroup({
       description: "Open a pull request that adds the workflow",
       args: {
         project: ONE_PROJECT,
-        captureOn: {
-          type: "string",
-          valueHint: "place",
-          description: "Where to take pictures: refracto, or the address of your own capture service"
-        }
+        captureOn: CAPTURE_ON
       },
       run: async ({ args: { project, captureOn, json } }) => {
         const command = await import("../organization/projects.ts")

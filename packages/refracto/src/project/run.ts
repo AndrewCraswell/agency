@@ -1,6 +1,7 @@
 import path from "node:path"
 import { uniq } from "es-toolkit"
 import { findCiProvider } from "../adapters/ciProviders.ts"
+import type { FarmRequest } from "../contracts/captureFarm.ts"
 import { runStorybook } from "../engine/run.ts"
 import type { RunPart } from "../engine/runParts.ts"
 import { captureTables } from "../engine/storySelection.ts"
@@ -11,6 +12,7 @@ import { readCaptures, writeCaptures } from "./capturesFile.ts"
 import { readChecks } from "./checksFile.ts"
 import { loadConfig } from "./config.ts"
 import { ignoreLocalData, STORYBOOK_DIR, DATA_DIR } from "./dataDir.ts"
+import { openGithubMachine } from "./dockerMachine.ts"
 import { startPart } from "./partFiles.ts"
 import { readGitDetails } from "./processes.ts"
 import type { ReportProgress } from "./progress.ts"
@@ -59,6 +61,10 @@ export async function run(names: readonly string[], flags: RunFlags, report: Rep
   const git = await readGitDetails(projectDir, await ci?.readChange(process.env))
   const part = flags.part && (await startPart(DATA_DIR, flags.part, config.blobs))
   const blobs = part?.blobs ?? config.blobs
+
+  const processor =
+    farm ?? (config.onGithub ? { open: (request: FarmRequest) => openGithubMachine(request, blobs) } : undefined)
+
   await ignoreLocalData()
   const [checks, unstableRuns] = await Promise.all([readChecks(projectDir), readUnstableRuns(DATA_DIR)])
   report({ type: "started", project: config.project, branch: git.branch })
@@ -88,9 +94,9 @@ export async function run(names: readonly string[], flags: RunFlags, report: Rep
     accessibility: flags.accessibility && config.accessibility,
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,
-    ...(farm && {
-      renderer: farm.renderer,
-      farm: (counts) => startFarm(farm, config, Boolean(flags.onlyChanged || onlyStories), counts)
+    ...(processor && {
+      renderer: farm?.renderer,
+      farm: (counts) => startFarm(processor, config, Boolean(flags.onlyChanged || onlyStories), counts)
     }),
     blobs,
     records: config.records,

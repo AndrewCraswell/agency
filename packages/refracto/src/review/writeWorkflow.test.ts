@@ -30,13 +30,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  actions: read
-  id-token: write
-
 jobs:
   design-system:
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
     with:
       folder: packages/design-system
@@ -95,7 +94,7 @@ it("adds a job after the last one, and gives it a name of its own", () => {
 
   expect(file.startsWith(existing)).toBe(true)
   expect(file.slice(existing.length)).toMatch(/^\n {2}design-system-2:\n/)
-  expect(marked({ existing })).toHaveLength(6)
+  expect(marked({ existing })).toEqual(file.slice(existing.length).trimEnd().split("\n").slice(1))
 })
 
 it.each(['"web"', "'web'", "web "])("sees that the job %s has the name already", (name) => {
@@ -114,6 +113,10 @@ jobs:
         runs-on: ubuntu-latest
 
     web-2:
+        permissions:
+            contents: read
+            actions: read
+            id-token: write
         uses: betterapps-hq/refracto-action/.github/workflows/review.yml@v0
         with:
             folder: apps/web
@@ -139,9 +142,12 @@ describe("a file that has the project's job already", () => {
     expect(update(EDITED, "refracto")).toBe(EDITED)
   })
 
-  it("takes the place out for GitHub's machines, and puts it back", () => {
+  it("opts into GitHub and removes the override to restore the default farm", () => {
     const without = EDITED.replace("      capture-on: refracto\n", "")
 
+    const github = EDITED.replace("capture-on: refracto", "capture-on: github")
+    expect(update(without, "github")).toBe(github)
+    expect(update(github, null)).toBe(without)
     expect(update(EDITED, null)).toBe(without)
     expect(update(without, null)).toBe(without)
     expect(update(without, "refracto")).toBe(EDITED)

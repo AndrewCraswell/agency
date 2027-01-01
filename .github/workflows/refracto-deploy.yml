@@ -45,6 +45,8 @@ jobs:
       - if: steps.token.outputs.found == 'true'
         uses: betterapps-hq/pipelines/github/actions/setup@main
       - name: Build the dashboard
+        env:
+          REFRACTO_FARM: ${{ vars.REFRACTO_FARM }}
         if: steps.token.outputs.found == 'true'
         run: |
           pnpm --filter ./packages/refracto run build

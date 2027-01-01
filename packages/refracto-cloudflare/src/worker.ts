@@ -1,6 +1,7 @@
 import { githubAccounts } from "@better-apps/refracto/adapters/github/accounts"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import { publishing } from "@better-apps/refracto/adapters/publishing"
 import { accessByRepository } from "./accessByRepository.ts"
 import { comments } from "./comments.ts"
 import { offerConnection, withConnectedAccounts } from "./connectedAccounts.ts"
@@ -36,6 +37,7 @@ import { workosSignIn } from "./workosSignIn.ts"
 interface Settings {
   ASSETS: DashboardOptions["assets"]
   BUCKET: R2Bucket
+  FARM_ADDRESS?: string
   /** The dashboard's own address, such as `https://refracto.example.com`. */
   ADDRESS: string
   /** Another address of this Worker, which shows the Storybooks. With `*.` in front, each run gets its own. */
@@ -57,6 +59,7 @@ interface OneProjectSettings {
   PROJECT: string
   /** The owner and the name on GitHub, such as `ada/shop`. */
   REPOSITORY: string
+  REPOSITORY_ID: string
   /** The project's folder in the repository. */
   FOLDER: string
 }
@@ -95,7 +98,7 @@ const SETTINGS = [
   "GITHUB_CLIENT_SECRET"
 ] as const
 
-const ONE_PROJECT_SETTINGS = ["ORGANIZATION", "PROJECT_ID", "PROJECT", "REPOSITORY", "FOLDER"] as const
+const ONE_PROJECT_SETTINGS = ["ORGANIZATION", "PROJECT_ID", "PROJECT", "REPOSITORY", "REPOSITORY_ID", "FOLDER"] as const
 
 const ORGANIZATIONS_SETTINGS = ["DATABASE", "WORKOS_CLIENT_ID", "WORKOS_API_KEY", "GITHUB_APP"] as const
 
@@ -176,7 +179,23 @@ function connectOneProject(environment: Settings & OneProjectSettings): Answer {
     findProject: async (asked) => (asked === null || asked === id ? project : null)
   })
 
-  return answerBoth(site, dashboard)
+  const publish = publishing(
+    address,
+    r2Binding(environment.BUCKET),
+    async (asked) =>
+      asked === null || asked === id
+        ? {
+            ...place,
+            repository,
+            folder: environment.FOLDER,
+            repositoryId: environment.REPOSITORY_ID
+          }
+        : null,
+    environment.FARM_ADDRESS,
+    host.checkProof
+  )
+
+  return answerBoth(site, dashboard, publish)
 }
 
 function connectOrganizations(environment: Environment & Settings & OrganizationsSettings): Answer {
@@ -296,7 +315,28 @@ function connectOrganizations(environment: Environment & Settings & Organization
     }
   })
 
-  return answerBoth(site, dashboard)
+  const publish = publishing(
+    address,
+    objects,
+    async (asked) => {
+      const id = asked ?? firstProject
+      const project = id && (await records.findProject(id))
+
+      return project && project.host === github.address
+        ? {
+            organization: project.organizationId,
+            project: project.id,
+            repository: project.repository,
+            repositoryId: project.repositoryId,
+            folder: project.folder
+          }
+        : null
+    },
+    environment.FARM_ADDRESS,
+    github.checkProof
+  )
+
+  return answerBoth(site, dashboard, publish)
 }
 
 function openSite(environment: Settings, findProject: StorybookSiteOptions["findProject"]): StorybookSite {
@@ -310,6 +350,6 @@ function openSite(environment: Settings, findProject: StorybookSiteOptions["find
 }
 
 const answerBoth =
-  (site: StorybookSite, dashboard: Answer): Answer =>
-  (request, doLater) =>
-    site.isAt(new URL(request.url)) ? site.answer(request) : dashboard(request, doLater)
+  (site: StorybookSite, dashboard: Answer, publish: ReturnType<typeof publishing>): Answer =>
+  async (request, doLater) =>
+    site.isAt(new URL(request.url)) ? site.answer(request) : ((await publish(request)) ?? dashboard(request, doLater))

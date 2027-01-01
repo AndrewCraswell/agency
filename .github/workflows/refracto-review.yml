@@ -4,7 +4,7 @@ name: Refracto review
 # copies it to a public repository of its own (see packages/refracto/action), so nothing here may name a file of this one.
 #
 # Most projects need a single machine, because starting a second one takes longer than capturing a few hundred stories.
-# Larger ones get up to 16. Nothing is stored outside of GitHub, and nothing needs a secret, so forks can run this too.
+# Larger ones get up to 16. No capture job receives a storage secret.
 on:
   workflow_call:
     inputs:
@@ -27,14 +27,24 @@ on:
         description: The version of Node. Refracto needs 24 or later.
         type: string
         default: "24"
+      capture-on:
+        description: Use the dashboard's farm (refracto), github for Actions runners, or an HTTPS farm address.
+        type: string
+        default: refracto
+      dashboard:
+        description: The dashboard project address for the chosen farm.
+        type: string
+        default: ""
+      farm-image:
+        description: Optional digest-pinned farm image to run on GitHub.
+        type: string
+        default: ""
       image-cache:
         description: The key of a cache with `capture-image.tar`, for an image that isn't in a registry.
         type: string
         default: ""
 
-permissions:
-  contents: read
-  actions: read
+# Inherit the caller's read permissions. Farm callers also grant id-token: write.
 
 jobs:
   capture:
@@ -45,7 +55,12 @@ jobs:
       id: ${{ steps.project.outputs.id }}
       parts: ${{ steps.parts.outputs.parts }}
       results: ${{ steps.results.outputs.cache-matched-key }}
-    env: &env
+    env: &env # Fork pull requests cannot get the farm's identity token.
+      REFRACTO_CAPTURE_ON:
+        ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository &&
+        'github' || inputs.capture-on }}
+      REFRACTO_DASHBOARD: ${{ inputs.dashboard }}
+      REFRACTO_FARM_IMAGE: ${{ inputs.farm-image }}
       FOLDER: ${{ inputs.folder }}
       INSTALL: ${{ inputs.install }}
       # A push can also reuse results after the capture artifact passes verification.
@@ -165,7 +180,7 @@ jobs:
           # The image for screenshots arrives in the meantime. If it doesn't, the next step tries again and says why.
           {
             if [ -n "$IMAGE" ]; then docker load --input "$IMAGE"; fi
-            if command -v refracto-container > /dev/null; then refracto-container fetch; fi
+            if [[ "$REFRACTO_CAPTURE_ON" == github && -z "$REFRACTO_FARM_IMAGE" ]]; then refracto-container fetch; fi
           } &
           refracto ci build
           wait
