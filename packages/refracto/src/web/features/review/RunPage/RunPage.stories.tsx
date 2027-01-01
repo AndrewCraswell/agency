@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { mapValues } from "es-toolkit"
 import { expect, screen, waitFor, within } from "storybook/test"
 import type { ReviewSource } from "../../../../review/source.ts"
+import { setDetailsPanel } from "../../../testing/detailsPanel.ts"
 import {
   CLOSED_RUN,
   failsToAnswer,
@@ -94,6 +95,7 @@ export const OneModeDecided: Story = {
     // The bar is drawn again once the picture is there.
     await waitFor(() => expect(canvas.getByRole("button", { name: "Comment on the picture (C)" })).toBeEnabled())
     await userEvent.click(canvas.getByRole("button", { name: "Approve" }))
+    await setDetailsPanel(true)
     await within(await canvas.findByRole("region", { name: "Modes" })).findByRole("img", { name: "Approved" })
   }
 }
@@ -139,6 +141,7 @@ export const IgnoredIssue: Story = {
     }))
   },
   play: async ({ canvas, userEvent }) => {
+    await setDetailsPanel(true)
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
     await userEvent.click(await canvas.findByRole("button", { name: /^Ignored/ }))
     await canvas.findByText("button-name")
@@ -151,6 +154,7 @@ export const NoIssues: Story = {
     source: withChange("button--primary", () => ({ issues: [] }))
   },
   play: async ({ canvas, userEvent }) => {
+    await setDetailsPanel(true)
     await userEvent.click(await canvas.findByRole("tab", { name: /^Accessibility/ }))
     await canvas.findByRole("list", { name: "Passed" })
   }
@@ -159,6 +163,7 @@ export const NoIssues: Story = {
 export const DetailsOpen: Story = {
   parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
+    await setDetailsPanel(true)
     await userEvent.click(await canvas.findByRole("button", { name: "Details" }))
     await canvas.findByText(/^Chromium/)
   }
@@ -187,7 +192,7 @@ export const ManyModes: Story = { parameters: { url: "/runs/1042/table--default"
 export const DetailsHidden: Story = {
   parameters: { url: "/runs/1042/table--default" },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Hide panel (I)" }))
+    await setDetailsPanel(false)
     await userEvent.click(await canvas.findByRole("button", { name: /^Light/ }))
     await screen.findByRole("menu")
   }
@@ -247,7 +252,7 @@ export const AboutTheRun: Story = {
   parameters: { url: "/runs/1042/button--primary" },
   play: async ({ canvas, userEvent }) => {
     // The run's name shows while the rest still loads, and the picture is of the finished page.
-    await canvas.findByRole("tab", { name: "Visual" })
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Comment on the picture (C)" })).toBeEnabled())
     await userEvent.click(canvas.getByRole("button", { name: "Refresh dialog and buttons" }))
     await screen.findByRole("menu")
   }

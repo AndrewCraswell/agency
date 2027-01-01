@@ -34,6 +34,10 @@ jobs:
       install: |
         pnpm install --frozen-lockfile --filter "@better-apps/refracto-cli..." \
           --filter "@better-apps/refracto-container..." --filter "@repo/refracto-cloudflare..."
+        # This checkout runs from source. npm releases already contain the encoder.
+        if [ "$(jq -r .workflow_run.event "$GITHUB_EVENT_PATH")" != pull_request ]; then
+          bash packages/refracto/native/build.sh
+        fi
         ln -sf ../../packages/refracto-cli/src/main.ts node_modules/.bin/refracto
       variables: |
         R2_BUCKET=${{ vars.REFRACTO_R2_BUCKET }}

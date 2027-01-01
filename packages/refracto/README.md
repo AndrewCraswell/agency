@@ -254,10 +254,11 @@ your change. Check the connection and run again before you change any code.
 `left` counts whole stories. A story with anything in `rejected` doesn't count, and once a review is submitted, neither
 does one that nobody can approve, such as a failed story.
 
-`before`, `after`, and `difference` are PNG files, and their paths start from the project's folder. `areas` are pixels
-of these files, so you can cut a change out of all three with the same numbers. When the size changed, an area can lie
-outside the smaller picture. An element that a story [ignores](#ignore-content-that-changes-by-itself) shows in `before`
-and `after`, but never counts as a difference.
+Object storage can hold [approved baselines as lossless WebP](../refracto-cloudflare/retention.md#compression). The
+exported `before`, `after`, and `difference` are PNG files, and their paths start from the project's folder. `areas` are
+pixels of these files, so you can cut a change out of all three with the same numbers. When the size changed, an area
+can lie outside the smaller picture. An element that a story [ignores](#ignore-content-that-changes-by-itself) shows in
+`before` and `after`, but never counts as a difference.
 
 After a run of named stories, `stories` also lists the ones that pass, after the others. Their `status` is empty, and
 their `after` is the approved picture, because the new one looks the same.
@@ -267,9 +268,11 @@ stories.
 
 ## See one story
 
-`refracto show button--primary` shows the pictures of a story from the newest run: before, after, and the difference.
-Below them, it says how much each mode changed, what its test did, and which accessibility issues are open. Add a mode,
-as in `button--primary/dark@chrome`, to see only that one.
+`refracto show button--primary` shows the pictures of a story from the newest run. The CLI draws the difference from the
+before and after pictures on demand and caches the PNG locally. The browser draws its own overlay at the selected
+sensitivity. Neither needs a difference image from CI. The run keeps the original verdict, pixel counts and changed
+areas. Below them, it says how much each mode changed, what its test did, and which accessibility issues are open. Add a
+mode, as in `button--primary/dark@chrome`, to see only that one.
 
 When a page is large, you see all of it in small, next to the part that changed up close. The largest change comes
 first, and `--area 2` shows the next one.
@@ -1149,10 +1152,17 @@ export default defineConfig({
 Then `refracto run` works as before, also on your own computer. A workflow on GitHub doesn't need the key. Give its job
 the permission `id-token: write` instead, and name the repository in the farm's settings.
 
-The farm keeps the pictures itself, so leave out `blobs`. Refracto builds, checks, and packs the Storybook before it
-uploading the program and main Storybook package. Machines start only after both uploads succeed. Source maps and other
-rarely used files can follow the tasks. The first run of a project costs more because every picture is new and the farm
-doesn't know the stories yet.
+The farm keeps the pictures itself, so leave out `blobs`. When the publisher reads from the same project bucket, set
+`sharedImages: true` in `farmAt`. Parts then carry references without downloading review pictures. Leave it off when you
+need portable artifacts. Refracto asks the farm about candidate image hashes while checking fingerprints and the
+renderer. An indexed farm answers only for those hashes. On an unindexed store the inventory is bounded at 50,000 images
+before falling back to individual checks. A measured renderer lets the scheduler omit browsers with no work and skip the
+farm entirely on fully reusable builds. See
+[Cloudflare farm setup](../refracto-cloudflare/README.md#incremental-farm-runs).
+
+Refracto builds, checks, and packs the Storybook before uploading the program and main Storybook package. Machines start
+only after both uploads succeed. Source maps and other rarely used files can follow the tasks. The first run of a
+project costs more because every picture is new and the farm doesn't know the stories yet.
 
 A run takes up to 30 seconds from the finished Storybook to the last result. The farm uses as few machines as it can for
 that, and adds some when a run falls behind. To pay less, give it more time:

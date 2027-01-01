@@ -16,10 +16,9 @@ import type { FingerprintResult, StoryFingerprints } from "../contracts/storyFin
 import type { TestRecord } from "../contracts/testRecord.ts"
 import { hashBytes } from "../hash.ts"
 import { mapAhead } from "../mapAhead.ts"
-import { PNG_HEADER_BYTES, readPngSize } from "../pngSize.ts"
 import type { Table, Spool } from "../spool.ts"
 import { markNewViolations } from "./accessibility.ts"
-import { readBlob } from "./blobs.ts"
+import { imagePresence } from "./blobs.ts"
 import { findSameAnswers, type ExternalAnswer } from "./externalFiles.ts"
 import { leaveOutPasses } from "./reviewDetails.ts"
 import type { StoryBaseline } from "./storyBaseline.ts"
@@ -79,6 +78,7 @@ export interface SavedVersion {
   approvedIgnored?: IgnoredElements
   fingerprint: string
   image: string
+  pictureSize?: Viewport
   /** The names of what other hosts sent to it. */
   externalAnswers: readonly string[]
   content: Box | null
@@ -99,6 +99,37 @@ export interface StorySelection extends DecidedStories {
   reason: string | null
   /** What other websites decide, which can take long. Null when they have no say in it. */
   rest: Promise<DecidedStories> | null
+}
+
+/** Include revert history and both sides of comparisons. A missing candidate always requires capture. */
+export function candidateImages(since: SavedCaptures, plan: readonly StoryIdentity[]) {
+  const hashes = new Set<string>()
+
+  for (const { key } of plan) {
+    const story = since.stories.get(key)
+
+    if (!story) {
+      continue
+    }
+
+    for (const item of [story, ...(story.earlier ?? [])]) {
+      hashes.add(item.image)
+
+      if (item.ignored) {
+        hashes.add(item.ignored.image)
+      }
+
+      if (item.approvedIgnored) {
+        hashes.add(item.approvedIgnored.image)
+      }
+
+      if (item.pending?.status === "changed") {
+        hashes.add(item.pending.baseline)
+      }
+    }
+  }
+
+  return [...hashes]
 }
 
 /** Fetch previous environments in batches only if a new picture could be reused. */
@@ -127,11 +158,8 @@ export function reuseChecks(
   })
 
   return {
-    // Check presence without downloading every approved PNG from a remote store. Verify pending pictures in full.
-    hasImage: async (hash: string, purpose: "approved" | "review") =>
-      purpose === "approved"
-        ? Boolean(readPngSize(await blobs.read(hash, PNG_HEADER_BYTES)))
-        : Boolean(await readBlob(blobs, hash)),
+    // Both approved and pending results already carry their image hashes. A cache eviction still needs a capture.
+    hasImage: imagePresence(blobs),
     hasPrevious: async (key: string) => (await previous()).has(key)
   }
 }
@@ -149,7 +177,7 @@ export async function selectStories(options: {
   manifest: BaselineManifest | null
   readFile(this: void, file: string): Promise<Uint8Array | null>
   /** A verified manifest can outlive the images in a separate cache. */
-  hasImage(this: void, hash: string, purpose: "approved" | "review"): Promise<boolean>
+  hasImage(this: void, hash: string): Promise<boolean>
   /** New stories with an earlier environment need a fresh comparison. */
   hasPrevious?(this: void, key: string): Promise<boolean>
   selected?: Table<SavedVersion>
@@ -214,10 +242,7 @@ export async function selectStories(options: {
     }
 
     if (approved?.image === saved.image && isEqual(approved.ignored, saved.ignored)) {
-      if (
-        !(await options.hasImage(saved.image, "approved")) ||
-        (saved.ignored && !(await options.hasImage(saved.ignored.image, "approved")))
-      ) {
+      if (!(await options.hasImage(saved.image)) || (saved.ignored && !(await options.hasImage(saved.ignored.image)))) {
         return { story }
       }
 
@@ -245,7 +270,7 @@ export async function selectStories(options: {
         return { story }
       }
 
-      images.push(pending.comparison.diffImage, pending.baseline)
+      images.push(pending.baseline)
 
       if (approved.ignored) {
         images.push(approved.ignored.image)
@@ -255,7 +280,7 @@ export async function selectStories(options: {
     }
 
     for (const image of images) {
-      if (!(await options.hasImage(image, "review"))) {
+      if (!(await options.hasImage(image))) {
         return { story }
       }
     }
@@ -312,6 +337,7 @@ export function takeOverResult(
     acceptedViolations,
     outcome: {
       status: "captured",
+      ...(saved.pictureSize && { pictureSize: saved.pictureSize }),
       visual: pending && image !== baseline?.image ? pending : { status: "unchanged", image, unstable: false },
       ...(test && { test }),
       // Someone may have accepted violations in the meantime.
@@ -444,6 +470,7 @@ export function saveCaptures(options: {
       ...(outcome.test && { test: outcome.test }),
       fingerprint,
       image: visual.image,
+      ...(outcome.pictureSize && { pictureSize: outcome.pictureSize }),
       externalAnswers: names,
       content,
       ...(viewport && { viewport }),

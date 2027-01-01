@@ -1,10 +1,10 @@
 import { findCiProvider } from "../adapters/ciProviders.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
-import { measurePictures } from "../engine/measurePictures.ts"
+import { baselineImages } from "../engine/baselineImages.ts"
+import { publishMeasuredRun } from "../engine/measurePictures.ts"
 import { createRunId, type OpenedPart } from "../engine/runParts.ts"
 import { joinSavedCaptures } from "../engine/storySelection.ts"
-import { mapAhead } from "../mapAhead.ts"
 import { headOf } from "../slicedRun.ts"
 import { createSpool } from "../spool.ts"
 import { writeCaptures } from "./capturesFile.ts"
@@ -59,17 +59,21 @@ export async function saveJoinedRun(
   origin: Pick<RunRecord, "id"> & Partial<Pick<RunRecord, "branch" | "commit" | "pullRequest">>,
   report: ReportProgress
 ): Promise<SlicedRun> {
-  await collectImages(DATA_DIR, config.blobs)
   const run = await joinOnDisk(DATA_DIR, parts, origin)
   const head = headOf(run)
 
-  await config.records.saveRun(
-    { ...head, pictureSizes: {}, missingPictures: [] },
-    mapAhead(run.saved.read(), async (slice) => ({
-      ...slice,
-      ...(await measurePictures(slice.results, config.blobs))
-    }))
+  const images = await baselineImages(config.blobs, origin, () =>
+    config.records.loadBaselines({
+      project: config.project,
+      branch: head.branch,
+      commit: head.commit,
+      environment: head.environment
+    })
   )
+
+  await collectImages(DATA_DIR, images.blobs)
+
+  await publishMeasuredRun(config.records, images, head, () => run.saved.read())
   report({ type: "captured", ms: head.captureMs, environment: head.environment.id, machines: parts.length })
 
   return run

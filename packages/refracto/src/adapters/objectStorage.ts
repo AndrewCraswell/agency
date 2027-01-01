@@ -1,16 +1,18 @@
-import type { BlobStore } from "../contracts/blobStore.ts"
+import type { BlobStore, ImageStore } from "../contracts/blobStore.ts"
 import type { ObjectStore, ObjectVersion } from "../contracts/objectStore.ts"
 import type { RunFilter, RunStore } from "../contracts/recordStore.ts"
 import type { RunRecord } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
 import type { StartedRun, StartedRunStore } from "../contracts/startedRun.ts"
 import { hashBytes } from "../hash.ts"
+import { isWebp, pictureType } from "../pngSize.ts"
 import { joinRun, openSlices, takeSlice } from "../slicedRun.ts"
+import { listImages } from "./projectObjects.ts"
 import { openSavedRun, saveRunPages, type PageSizes, type SavedRun } from "./savedRun.ts"
 
 /** A small file for each run. Its results are on pages, which runs share. */
-const RUNS = "run-records/"
-const STARTED = "started-runs/"
+export const RUNS = "run-records/"
+export const STARTED = "started-runs/"
 
 /**
  * Has an empty object for each run, by branch, except for runs of named stories. That finds a branch's newest run without
@@ -22,10 +24,49 @@ const BRANCHES = "branch-runs/"
 const PULL_REQUESTS = "pull-request-runs/"
 
 /** Keeps a project's images in an object store. An image's name comes from its content. */
-export function imagesIn(objects: Omit<ObjectStore, "list">): Required<BlobStore> {
+export function imagesIn(objects: Omit<ObjectStore, "list"> & Partial<Pick<ObjectStore, "list">>): ImageStore {
+  const { list } = objects
+
+  async function inventory() {
+    const hashes = list && (await listImages(list))
+
+    if (!hashes) {
+      return null
+    }
+
+    const known = new Set(hashes)
+
+    return (hash: string) => known.has(hash)
+  }
+
+  // The key names the original capture. Its content type describes the stored representation.
+  const keyFor = (hash: string) => `images/${hash}.png`
+
+  const promote: NonNullable<BlobStore["promote"]> = async (hash, encode, source) => {
+    const key = keyFor(hash)
+    const stored = source ? null : await objects.read(key)
+    const png = source ?? stored?.bytes
+
+    if (!png || isWebp(png)) {
+      return
+    }
+
+    const bytes = await encode(png)
+
+    if (!stored || bytes !== png) {
+      await objects.write(key, bytes, {
+        contentType: pictureType(bytes),
+        isImmutable: true,
+        ...(stored && { replaces: stored.version })
+      })
+    }
+  }
+
   return {
     name: objects.name,
-    ...filesIn(objects, (hash) => `images/${hash}.png`, "image/png"),
+    // Farm clients can only add original captures. Only a publisher with the bucket itself can replace one.
+    ...(list && { promote, inventory }),
+    ...filesIn(objects, keyFor, "image/png"),
     previews: filesIn(objects, (hash) => `previews/${hash}.webp`, "image/webp")
   }
 }
@@ -34,8 +75,9 @@ function filesIn(
   objects: Omit<ObjectStore, "list">,
   keyFor: (hash: string) => string,
   contentType: string
-): Pick<BlobStore, "read" | "write"> {
+): Required<Pick<BlobStore, "has" | "read" | "write">> {
   return {
+    has: (hash) => objects.has(keyFor(hash)),
     async read(hash, length) {
       return (await objects.read(keyFor(hash), length))?.bytes ?? null
     },
@@ -155,14 +197,7 @@ export function runsIn(objects: ObjectStore, sizes?: PageSizes): StoredRuns {
         return
       }
 
-      const folders = [
-        branchFolder(run.branch),
-        ...(run.pullRequest ? [pullRequestFolder(run.pullRequest.number)] : [])
-      ]
-
-      await Promise.all(
-        folders.map((folder) => objects.write(folder + nameFor(run.id), new Uint8Array(), { contentType }))
-      )
+      await Promise.all(runIndexes(run).map((key) => objects.write(key, new Uint8Array(), { contentType })))
     },
     async updateRun(id, change) {
       for (;;) {
@@ -209,6 +244,12 @@ const sortResults = (run: RunRecord): RunRecord => ({
 const branchFolder = (branch: string) => `${BRANCHES}${hashBytes(branch)}/`
 const pullRequestFolder = (number: number) => `${PULL_REQUESTS}${number}/`
 
+export function runIndexes(run: Pick<RunRecord, "branch" | "id" | "pullRequest">) {
+  const folders = [branchFolder(run.branch), ...(run.pullRequest ? [pullRequestFolder(run.pullRequest.number)] : [])]
+
+  return folders.map((folder) => folder + nameFor(run.id))
+}
+
 function startedRunsIn(objects: ObjectStore): StartedRunStore {
   async function read(key: string): Promise<StartedRun | null> {
     const stored = await objects.read(key)
@@ -233,7 +274,7 @@ function startedRunsIn(objects: ObjectStore): StartedRunStore {
 }
 
 /** Stores list names from A to Z, and an ID starts with its date. Turning the digits around puts the newest run first. */
-const nameFor = (id: string) => `${turnAround(id)}.json`
+export const nameFor = (id: string) => `${turnAround(id)}.json`
 
 const idIn = (name: string) => turnAround(name.replace(/\.json$/, ""))
 

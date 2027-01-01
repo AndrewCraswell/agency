@@ -15,6 +15,6 @@ export async function startFarm(
     machines,
     targetMs,
     isPartial,
-    program: await readMachineProgram(selectedBrowsers(modes))
+    program: await readMachineProgram(selectedBrowsers(modes).filter((browser) => browserCounts[browser] !== undefined))
   })
 }

@@ -10,5 +10,5 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src/**/*.ts", "vitest.config.ts"]
+  "include": ["src/**/*.ts", "maintainHistory.ts", "vitest.config.ts"]
 }

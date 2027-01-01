@@ -53,8 +53,7 @@ const createEdit = (id: string, baseline: string, overrides: Partial<StoryResult
           differentPixels: 1,
           totalPixels: 9,
           sizeChanged: false,
-          areas: [],
-          diffImage: ""
+          areas: []
         },
         unstable: false
       },

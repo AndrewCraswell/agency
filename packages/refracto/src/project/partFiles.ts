@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs"
 import { opendir, readFile, rm } from "node:fs/promises"
 import path from "node:path"
-import { limitAsync, uniq } from "es-toolkit"
+import { limitAsync } from "es-toolkit"
 import { z } from "zod"
 import { isMissing, writeFileSafely } from "../adapters/files.ts"
 import { localFolder } from "../adapters/localFolder.ts"
@@ -9,15 +9,14 @@ import { collect } from "../collect.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import type { StoryResult } from "../contracts/runRecord.ts"
 import type { SlicedRun } from "../contracts/slicedRun.ts"
-import { readBlob } from "../engine/blobs.ts"
+import { hasBlob } from "../engine/blobs.ts"
 import { listReasons } from "../engine/gate.ts"
 import type { FinishedPart, OpenedPart, RunPart } from "../engine/runParts.ts"
 import { type SavedCaptures, captureTables } from "../engine/storySelection.ts"
 import { hashBytes, hashTexts } from "../hash.ts"
+import { listPictures } from "../listPictures.ts"
 import { mapAhead } from "../mapAhead.ts"
-import { PNG_HEADER_BYTES } from "../pngSize.ts"
-import { findComparison } from "../review/local/describeChanges.ts"
-import { findLooks } from "../review/local/findPictures.ts"
+import { isWebp } from "../pngSize.ts"
 import { headOf, readSlices } from "../slicedRun.ts"
 import type { Spool } from "../spool.ts"
 import { encodeCaptures, captureLists } from "./capturesFile.ts"
@@ -42,20 +41,23 @@ export const partsDirectory = (dataDir: string) => path.join(dataDir, "parts")
 
 /**
  * Prepares a folder for one part of a run. It gets everything that the machine that joins the parts needs: the results,
- * and the images that weren't in the blob store yet. It also gets every picture that someone has to look at, with the
- * approved one, so that people who download the part can compare them.
+ * and, for portable parts, any new pictures and every pair needed for review. Shared farms already hold the pixels.
  */
 export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore) {
   const directory = path.join(partsDirectory(dataDir), `${part.index}-of-${part.count}`)
   await rm(directory, { recursive: true, force: true })
   const newImages = localFolder(path.join(directory, "images"))
 
+  const copied = new Set<string>()
+
   const copyingBlobs: BlobStore = {
     name: blobs.name,
+    has: (hash) => hasBlob(blobs, hash),
     read: (hash, length) => blobs.read(hash, length),
     async write(hash, bytes) {
-      if (!(await blobs.read(hash))) {
+      if (!(await hasBlob(blobs, hash))) {
         await newImages.write(hash, bytes)
+        copied.add(hash)
       }
 
       await blobs.write(hash, bytes)
@@ -69,10 +71,10 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
   }
 
   return {
-    blobs: copyingBlobs,
+    blobs: blobs.sharedWithPublisher ? blobs : copyingBlobs,
     async save(run: SlicedRun, plannedKeys: readonly string[], captures: SavedCaptures | null) {
       const copyImage = limitAsync(async (hash: string) => {
-        const image = await readBlob(blobs, hash)
+        const image = await blobs.read(hash)
 
         if (image) {
           await newImages.write(hash, image)
@@ -92,7 +94,20 @@ export async function startPart(dataDir: string, part: RunPart, blobs: BlobStore
 
         for await (const [{ results }] of readSlices(run)) {
           if (results.length) {
-            await Promise.all(uniq(results.flatMap(listPicturesToReview)).map(copyImage))
+            if (!blobs.sharedWithPublisher) {
+              const needed = results.flatMap(listPicturesToReview).filter((hash) => {
+                if (copied.has(hash)) {
+                  return false
+                }
+
+                copied.add(hash)
+
+                return true
+              })
+
+              await Promise.all(needed.map(copyImage))
+            }
+
             yield separator + JSON.stringify(results).slice(1, -1)
             separator = ","
           }
@@ -113,18 +128,16 @@ function listPicturesToReview(result: StoryResult): string[] {
     return []
   }
 
-  const { before, after } = findLooks(result)
-  const comparison = findComparison(result)
-  const difference = comparison?.status === "different" ? comparison.diffImage : null
-
-  return [before?.image, after?.image, difference].filter((hash) => hash !== null && hash !== undefined)
+  return listPictures(result)
 }
 
 /** Puts the images of the parts that other machines saved in the blob store. */
 export async function collectImages(dataDir: string, blobs: BlobStore): Promise<void> {
+  const collected = new Set<string>()
+
   const collecting = mapAhead(
     listFiles(partsDirectory(dataDir), (name) => name.endsWith(".png")),
-    (file) => collectImage(file, blobs),
+    (file) => collectImage(file, blobs, collected),
     IMAGES_AT_ONCE
   )
 
@@ -137,11 +150,27 @@ export async function collectImages(dataDir: string, blobs: BlobStore): Promise<
  * The name comes from the content again, so a damaged image can't take the place of a good one. Nothing can check a small
  * copy like that, and the part can come from a stranger's fork. So a copy only counts for an image that no run had before.
  */
-async function collectImage(file: string, blobs: BlobStore): Promise<void> {
+async function collectImage(file: string, blobs: BlobStore, collected: Set<string>): Promise<void> {
   const image = await readFile(file)
+
+  // A copy of an approved WebP is here for offline review. Only the original PNG can establish a new hash.
+  if (isWebp(image)) {
+    return
+  }
+
   const hash = hashBytes(image)
 
-  if (blobs.previews && !(await blobs.read(hash, PNG_HEADER_BYTES))) {
+  if (collected.has(hash)) {
+    return
+  }
+
+  collected.add(hash)
+
+  if (await hasBlob(blobs, hash)) {
+    return
+  }
+
+  if (blobs.previews) {
     const preview = await readIfThere(path.join(path.dirname(file), `${hash}.webp`))
 
     if (preview && isWebp(preview)) {
@@ -162,12 +191,6 @@ async function readIfThere(file: string): Promise<Uint8Array | null> {
 
     throw error
   }
-}
-
-function isWebp(bytes: Uint8Array): boolean {
-  const text = (start: number) => String.fromCharCode(...bytes.subarray(start, start + 4))
-
-  return text(0) === "RIFF" && text(8) === "WEBP"
 }
 
 /**

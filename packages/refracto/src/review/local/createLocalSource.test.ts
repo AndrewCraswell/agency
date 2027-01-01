@@ -7,7 +7,7 @@ import { imagesIn, runsIn } from "../../adapters/objectStorage.ts"
 import { DEFAULT_CHECKS } from "../../checks.ts"
 import type { ImageComparison, RunRecord, StoryResult } from "../../contracts/runRecord.ts"
 import { saveDecisions, type Checkout } from "../../engine/decisions.ts"
-import { measurePictures } from "../../engine/measurePictures.ts"
+import { measurePictures, pictureMeasurements } from "../../engine/measurePictures.ts"
 import { createRunId } from "../../engine/runParts.ts"
 import { memoryObjects } from "../../fixtures/memoryObjects.ts"
 import { memoryRecords } from "../../fixtures/memoryRecords.ts"
@@ -1226,7 +1226,7 @@ describe("opening a run from the cloud", () => {
 
     const run = createRun(results)
     const runs = runsIn(objects)
-    await runs.saveRun({ ...run, ...(isMeasured && (await measurePictures(results, blobs))) })
+    await runs.saveRun({ ...run, ...(isMeasured && (await measurePictures(results, pictureMeasurements(blobs)))) })
     const read = vi.spyOn(objects, "read")
 
     const source = openSource({

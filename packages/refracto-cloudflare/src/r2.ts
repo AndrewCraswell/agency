@@ -1,4 +1,5 @@
 import {
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
@@ -8,7 +9,8 @@ import {
   S3Client,
   S3ServiceException
 } from "@aws-sdk/client-s3"
-import type { ObjectStore, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
+import type { DeletableObjects, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
+import { pack, unpack } from "./packedObjects.ts"
 
 const VERSION_CHANGED = 412
 
@@ -26,7 +28,7 @@ export interface R2Options {
 }
 
 /** Reads the bucket and its keys from the environment, where CI services put secrets. */
-export function r2FromEnvironment(environment: Readonly<Record<string, string | undefined>>): ObjectStore {
+export function r2FromEnvironment(environment: Readonly<Record<string, string | undefined>>): DeletableObjects {
   const read = (name: string) => {
     const value = environment[name]
 
@@ -46,7 +48,7 @@ export function r2FromEnvironment(environment: Readonly<Record<string, string | 
 }
 
 /** Keeps files in a Cloudflare R2 bucket, from anywhere outside Cloudflare. */
-export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options }: R2Options): ObjectStore {
+export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options }: R2Options): DeletableObjects {
   const { endpoint = `https://${accountId}.r2.cloudflarestorage.com` } = options
 
   const client = new S3Client({
@@ -58,8 +60,19 @@ export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options
 
   const locate = (key: string) => ({ Bucket: bucket, Key: key })
 
-  return {
+  const store: DeletableObjects = {
+    conditionalCreate: true,
     name: "Cloudflare R2",
+    async delete(keys) {
+      for (let start = 0; start < keys.length; start += PAGE_SIZE) {
+        const Objects = keys.slice(start, start + PAGE_SIZE).map((Key) => ({ Key }))
+        const result = await client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects, Quiet: true } }))
+
+        if (result.Errors?.length) {
+          throw new Error("R2 could not delete every object.")
+        }
+      }
+    },
     async has(key) {
       try {
         await client.send(new HeadObjectCommand(locate(key)))
@@ -77,9 +90,11 @@ export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options
       const range = length === undefined ? undefined : `bytes=0-${length - 1}`
 
       try {
-        const { Body, ETag } = await client.send(new GetObjectCommand({ ...locate(key), Range: range }))
+        const { Body, ETag, Metadata } = await client.send(new GetObjectCommand({ ...locate(key), Range: range }))
 
-        return { bytes: await Body!.transformToByteArray(), version: ETag! }
+        return unpack({ bytes: await Body!.transformToByteArray(), version: ETag! }, Metadata, length, () =>
+          store.read(key)
+        )
       } catch (error) {
         if (error instanceof NoSuchKey) {
           return null
@@ -88,15 +103,19 @@ export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options
         throw error
       }
     },
-    async write(key, bytes, { contentType, isImmutable, replaces }) {
+    async write(key, bytes, { contentType, isImmutable, replaces, createOnly }) {
+      const packed = isImmutable ? await pack(bytes, contentType) : { bytes, metadata: undefined }
+
       try {
         await client.send(
           new PutObjectCommand({
             ...locate(key),
-            Body: bytes,
+            Body: packed.bytes,
+            Metadata: packed.metadata,
             ContentType: contentType,
             CacheControl: isImmutable ? "public, max-age=31536000, immutable" : undefined,
-            IfMatch: replaces
+            IfMatch: replaces,
+            IfNoneMatch: createOnly ? "*" : undefined
           })
         )
 
@@ -131,4 +150,6 @@ export function r2({ accountId, bucket, accessKeyId, secretAccessKey, ...options
       return found
     }
   }
+
+  return store
 }

@@ -1,18 +1,36 @@
 import pixelmatch from "pixelmatch"
-import type { Box } from "../contracts/runRecord.ts"
+import type { Box, ImageComparison } from "../contracts/runRecord.ts"
 import { findChangedAreas } from "./changedAreas.ts"
-import { readPng, writeDifference, type Picture } from "./pngFiles.ts"
+import { MOST_IGNORED_AREAS } from "./ignoredAreas.ts"
+import { readPicture, readPng, writeDifference, type Picture } from "./pngFiles.ts"
 
-export type ImageDifference =
-  | { status: "same" }
-  | {
-      status: "different"
-      differentPixels: number
-      totalPixels: number
-      sizeChanged: boolean
-      areas: readonly Box[]
-      diffPng: Uint8Array
-    }
+export type Measurement = Exclude<ImageComparison, { status: "unavailable" }>
+
+type Different = Extract<Measurement, { status: "different" }>
+
+export type ImageDifference = { status: "same" } | (Different & { diffPng: Uint8Array })
+
+/** The capture worker needs the verdict and changed areas only. */
+export async function measureImages(
+  before: Uint8Array,
+  after: Uint8Array,
+  ignoredAreas: readonly Box[] = []
+): Promise<Measurement> {
+  return (
+    comparePixels(await readPicture(before), await readPicture(after), ignoredAreas)?.measurement ?? { status: "same" }
+  )
+}
+
+/** Only an explicit request to view or export a difference needs a PNG. */
+export function compareImages(
+  before: Uint8Array,
+  after: Uint8Array,
+  ignoredAreas: readonly Box[] = []
+): ImageDifference {
+  const change = comparePixels(readPng(before), readPng(after), ignoredAreas)
+
+  return change ? { ...change.measurement, diffPng: writeDifference(change.diff, CHANGE_COLOR) } : { status: "same" }
+}
 
 /**
  * How far apart two colors can be without counting as a change, from 0 to 1 for black and white. This is about two of the 255
@@ -29,16 +47,14 @@ interface ImageSize {
 }
 
 /**
- * Compares two PNG files pixel by pixel. Differences in color that are too small to see don't count, and neither does
+ * Compares two pictures pixel by pixel. Differences in color that are too small to see don't count, and neither does
  * anything inside the ignored areas, which are places in `after`.
  */
-export function compareImages(
-  before: Uint8Array,
-  after: Uint8Array,
-  ignoredAreas: readonly Box[] = []
-): ImageDifference {
-  const beforeImage = readPng(before)
-  const afterImage = readPng(after)
+function comparePixels(
+  beforeImage: Picture,
+  afterImage: Picture,
+  ignoredAreas: readonly Box[]
+): { measurement: Different; diff: Picture } | null {
   const width = Math.max(beforeImage.width, afterImage.width)
   const height = Math.max(beforeImage.height, afterImage.height)
   const diff: Picture = { width, height, data: Buffer.alloc(width * height * 4) }
@@ -56,16 +72,19 @@ export function compareImages(
 
   // An ignored area that reaches the edge can make the whole image larger without changing anything else.
   if (differentPixels === 0 && (!sizeChanged || ignoredAreas.length > 0)) {
-    return { status: "same" }
+    return null
   }
 
   return {
-    status: "different",
-    differentPixels,
-    totalPixels: width * height,
-    sizeChanged,
-    areas: findChangedAreas(diff, CHANGE_COLOR),
-    diffPng: writeDifference(diff, CHANGE_COLOR)
+    diff,
+    measurement: {
+      status: "different",
+      differentPixels,
+      totalPixels: width * height,
+      sizeChanged,
+      areas: findChangedAreas(diff, CHANGE_COLOR),
+      ...(ignoredAreas.length > MOST_IGNORED_AREAS && { ignoredAreas })
+    }
   }
 }
 

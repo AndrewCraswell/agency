@@ -1,5 +1,7 @@
+import { rendererManifest } from "../adapters/manifests.ts"
 import { imagesIn } from "../adapters/objectStorage.ts"
 import type { ProjectPlace } from "../adapters/projectObjects.ts"
+import { MAX_LOOKUP } from "../adapters/reviewPublisher.ts"
 import { compressText, decompressText } from "../compressedText.ts"
 import type { CaptureFarm, FarmSession, FarmTask } from "../contracts/captureFarm.ts"
 import { hashBytes } from "../hash.ts"
@@ -24,13 +26,15 @@ export interface FarmOptions extends ProjectPlace {
   address: string
   /** The farm's key. A workflow on GitHub doesn't need one, because GitHub itself says which repository it belongs to. */
   key?: string
+  /** Publish references only when the farm and dashboard use the same project bucket. */
+  sharedImages?: boolean
 }
 
 /** Where a farm keeps the files that a run brings along. Each has its own content as its name. */
 export const fileKey = (hash: string) => `files/${hash}`
 
 /** Uses the farm at this address. It works the same for every cloud, because each one's farm answers the same questions. */
-export function farmAt({ address: writtenAddress, key, ...place }: FarmOptions): CaptureFarm {
+export function farmAt({ address: writtenAddress, key, sharedImages = false, ...place }: FarmOptions): CaptureFarm {
   // The farm compares this with its own address, which has no slash at the end.
   const address = new URL(writtenAddress).origin
   const projectAddress = address + projectPath(place)
@@ -46,11 +50,57 @@ export function farmAt({ address: writtenAddress, key, ...place }: FarmOptions):
 
   const askAlone = ownConnection(address)
 
-  const objects = httpObjects(address, retrying(send))
+  const askFarm = retrying(send)
+  const objects = httpObjects(address, askFarm)
+
+  async function inventory(hashes?: readonly string[]) {
+    // A caller without a candidate set needs direct availability checks for arbitrary hashes.
+    if (!hashes) {
+      return null
+    }
+
+    const known = new Set<string>()
+
+    for (let i = 0; i < hashes.length; i += MAX_LOOKUP) {
+      const batch = hashes.slice(i, i + MAX_LOOKUP)
+      const response = await askFarm("/image-inventory", { method: "POST", body: JSON.stringify(batch) })
+
+      if (response.status === 204) {
+        return null
+      }
+
+      if (!response.ok) {
+        throw new Error("Unable to check saved images.")
+      }
+
+      const found = await response.bytes()
+
+      if (found.length !== Math.ceil(batch.length / 8)) {
+        throw new Error("The image inventory is incomplete.")
+      }
+
+      batch.forEach((hash, n) => {
+        if (Math.floor(found[Math.floor(n / 8)]! / 2 ** (n % 8)) % 2 === 1) {
+          known.add(hash)
+        }
+      })
+    }
+
+    return (hash: string) => known.has(hash)
+  }
 
   return {
     name: address,
-    images: imagesIn(objects),
+    async renderer() {
+      const response = await askFarm("/renderer")
+
+      if (response.status === 204) {
+        return null
+      }
+
+      return rendererManifest.parse(JSON.parse(await readAnswer(response)))
+    },
+    images: { ...imagesIn(objects), ...(sharedImages && { sharedWithPublisher: true, inventory }) },
     async open({ program, ...request }) {
       const name = hashBytes(program)
 

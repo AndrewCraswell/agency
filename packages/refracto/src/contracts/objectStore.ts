@@ -4,6 +4,7 @@
  */
 export interface ObjectStore {
   name: string
+  conditionalCreate?: boolean
   has(key: string): Promise<boolean>
   /** With `length`, a store may return only that many bytes from the start. */
   read(key: string, length?: number): Promise<StoredObject | null>
@@ -19,7 +20,7 @@ export interface ObjectStore {
   list(prefix: string, limit: number, after?: string): Promise<readonly ObjectVersion[]>
 }
 
-/** Only a dashboard that deletes whole projects needs this. What runs in CI, or on a farm, never gets it. */
+/** Only trusted publishers, dashboards and maintenance jobs may remove objects. */
 export interface DeletableObjects extends ObjectStore {
   /** Names without an object don't matter. */
   delete(keys: readonly string[]): Promise<void>
@@ -40,5 +41,7 @@ export interface WriteOptions {
   contentType: string
   /** The object never changes, so browsers can keep it. */
   isImmutable?: boolean
+  /** Atomic creation of a content-addressed object. False means it already exists. */
+  createOnly?: boolean
   replaces?: string
 }

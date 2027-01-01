@@ -20,6 +20,35 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it("uses the authenticated project inventory only for shared storage and refreshes it for each run", async () => {
+  const options = { organization: "contoso", project: "shop", key: "secret", address: FARM }
+  const hash = hashBytes("picture")
+
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementationOnce(async (input, init) => {
+      const url = new Request(input, init)
+      expect(url.url).toBe(FARM + "/contoso/shop/image-inventory")
+      expect(url.headers.get("authorization")).toBe("Bearer secret")
+
+      expect(await url.json()).toEqual([hash])
+
+      return new Response(new Uint8Array([1]))
+    })
+    .mockResolvedValueOnce(new Response(new Uint8Array([0])))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+  const shared = farmAt({ ...options, sharedImages: true }).images
+  expect(farmAt(options).images.inventory).toBeUndefined()
+  expect(await shared.inventory?.()).toBeNull()
+  const first = await shared.inventory?.([hash])
+  expect(first?.(hash)).toBe(true)
+  expect(first?.(hashBytes("other"))).toBe(false)
+  expect((await shared.inventory?.([hash]))?.(hash)).toBe(false)
+  expect(await shared.inventory?.([hash])).toBeNull()
+  expect(request).toHaveBeenCalledTimes(3)
+})
+
 /** A run of one machine on a farm whose answers `disturb` can change on their way. `store` answers when a file is sent. */
 async function openRun({
   disturb = (response) => response,

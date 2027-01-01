@@ -1,7 +1,6 @@
 import { findClosestNames } from "@better-apps/refracto/closestNames"
 import { CommandError } from "@better-apps/refracto/commandError"
-import { readBlob } from "@better-apps/refracto/engine/blobs"
-import { readPng } from "@better-apps/refracto/engine/pngFiles"
+import { readPicture } from "@better-apps/refracto/engine/pngFiles"
 import { plural } from "@better-apps/refracto/plural"
 import { sortBy } from "es-toolkit"
 import { z } from "zod"
@@ -232,9 +231,9 @@ async function loadPictures(dashboard: DashboardProject, { stories }: z.infer<ty
     stories.slice(0, FEW_PICTURES).map(async ({ name, pictures }) => {
       const [first] = Object.values(pictures)
       const [hash] = /[\da-f]{64}/.exec(first?.url ?? "") ?? []
-      const bytes = hash === undefined ? null : await readBlob(blobs, hash)
+      const bytes = hash === undefined ? null : await blobs.read(hash)
 
-      return bytes && { label: firstLine(name), picture: readPng(bytes) }
+      return bytes && { label: firstLine(name), picture: await readPicture(bytes) }
     })
   )
 

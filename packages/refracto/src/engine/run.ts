@@ -2,7 +2,8 @@ import { once, chunk } from "es-toolkit"
 import { DEFAULT_CHECKS, type Checks } from "../checks.ts"
 import type { BaselineManifest, BaselineScope } from "../contracts/baselines.ts"
 import type { BlobStore } from "../contracts/blobStore.ts"
-import type { BrowserCounts, FarmSession } from "../contracts/captureFarm.ts"
+import { browserForMode, selectedBrowsers } from "../contracts/browserModes.ts"
+import type { BrowserCounts, CaptureFarm, FarmSession } from "../contracts/captureFarm.ts"
 import type { CaptureModes } from "../contracts/captureMode.ts"
 import { parseKey } from "../contracts/captureMode.ts"
 import type { CaptureRunner } from "../contracts/captureRunner.ts"
@@ -17,6 +18,8 @@ import { groupStories, openSlices, readsAll } from "../slicedRun.ts"
 import { createSpool } from "../spool.ts"
 import { describeRules } from "./accessibility.ts"
 import { prepareChecks, type UnstableRun } from "./applyChecks.ts"
+import { baselineImages } from "./baselineImages.ts"
+import type { CaptureCrew } from "./captureCrew.ts"
 import { captureResults } from "./capturedResults.ts"
 import { compareText, planCaptures } from "./capturePlan.ts"
 import { identifySettings } from "./captureSettings.ts"
@@ -25,8 +28,9 @@ import { openFarmCrew, type SentToFarm } from "./farmCrew.ts"
 import { fingerprintStories } from "./finishedFiles/fingerprintStories.ts"
 import { isAgreedChange, findKnownUnstable } from "./knownUnstable.ts"
 import { openLocalCrew } from "./localCrew.ts"
-import { measurePictures } from "./measurePictures.ts"
+import { publishMeasuredRun } from "./measurePictures.ts"
 import { pickNamedStories } from "./namedStories.ts"
+import { selectRenderer, verifyRenderer } from "./rendererManifest.ts"
 import { leaveOutDetails, listPassedRules } from "./reviewDetails.ts"
 import { createRunId, takePart, type RunPart } from "./runParts.ts"
 import { readSiteFile } from "./siteServer.ts"
@@ -35,6 +39,7 @@ import { createBaselineFinder } from "./storyBaseline.ts"
 import { readStories } from "./storybookBuild.ts"
 import {
   hashFile,
+  candidateImages,
   reuseChecks,
   saveCaptures,
   selectStories,
@@ -83,6 +88,7 @@ export interface RunOptions<Finished = void> {
   accessibilityCacheDir: string | null
   runner: CaptureRunner
   /** Opens the farm when the finished Storybook is ready to upload. */
+  renderer?: CaptureFarm["renderer"]
   farm?: (counts: BrowserCounts) => Promise<FarmSession>
   blobs: BlobStore
   records: RecordStore
@@ -143,36 +149,55 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     }
   }
 
-  const opening = options.farm
-    ? openFarmCrew(options.farm, { ...options, onSent, captures: wholePlan })
-    : openLocalCrew(options)
+  const share = part ? takePart(wholePlan, part) : wholePlan
+  const { farm, blobs } = options
+  const settingsReady = identifySettings(options)
+  const manifestReady = farm && options.renderer ? options.renderer() : Promise.resolve(null)
 
-  const [crew, settings] = await Promise.all([
-    opening,
-    identifySettings(options),
-    needsCode && !options.farm ? readCode() : undefined
-  ]).catch(async (error: Error) => {
-    // Its browsers would stay open, and keep this program running.
-    await opening.then((crew) => crew.close()).catch(() => undefined)
-    throw error
-  })
+  const lookup =
+    since && blobs.inventory ? blobs.inventory(candidateImages(since, share)).catch(() => () => false) : null
 
+  const reuseStore = lookup ? { ...blobs, inventory: () => lookup } : blobs
+
+  // Do not wait for the farm to begin fingerprinting an incremental build.
+  if (needsCode && (!farm || since)) {
+    readCode().catch(() => undefined)
+  }
+
+  let crew: CaptureCrew | undefined
   using data = createSpool()
   const traces = data.table<StoryTrace>()
   const resultsOnDisk = captureResults()
 
   try {
-    const { environment, rendererId } = crew
+    const [settings, deployed] = await Promise.all([settingsReady, manifestReady])
+    const expected = deployed && selectRenderer(deployed, selectedBrowsers(modes))
+    const defer = !!(expected && farm && since)
+
+    if (!defer) {
+      crew = farm ? await openFarmCrew(farm, { ...options, onSent, captures: wholePlan }) : await openLocalCrew(options)
+
+      if (deployed && expected) {
+        verifyRenderer(deployed, selectedBrowsers(modes), crew)
+      }
+    }
+
+    const identity = expected ?? crew
+
+    if (!identity) {
+      throw new Error("The capture environment is unavailable.")
+    }
+
+    const { environment, rendererId } = identity
     const { project, branch, commit } = options
     const scope: BaselineScope = { project, branch, commit, environment }
-    const share = part ? takePart(wholePlan, part) : wholePlan
     const checksRemovals = !onlyStories && (!part || part.index === 1)
     const manifest = await records.loadBaselines(scope, checksRemovals ? undefined : share.map(({ key }) => key))
     const conditions = { settings, environment, rendererId }
     const selected = data.table<SavedVersion>()
 
     // Each machine decides about its own share only. Another website can answer one of them and not the other.
-    const selection: StorySelection =
+    let selection: StorySelection =
       since === undefined
         ? { toCapture: share, unaffected: [], reason: null, rest: null }
         : await selectStories({
@@ -183,10 +208,28 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
             fingerprintResult: await readCode(),
             manifest,
             selected,
-            ...reuseChecks(options.blobs, records, scope, share, manifest),
+            ...reuseChecks(reuseStore, records, scope, share, manifest),
             readFile: (file) => readSiteFile(buildDir, file),
             askAgain
           })
+
+    if (defer && farm && deployed) {
+      // External answers can add work in a different browser. Resolve them before sizing the farm.
+      if (selection.rest) {
+        const later = await selection.rest
+        selection = {
+          ...selection,
+          rest: null,
+          toCapture: [...selection.toCapture, ...later.toCapture],
+          unaffected: [...selection.unaffected, ...later.unaffected]
+        }
+      }
+
+      if (selection.toCapture.length) {
+        crew = await openFarmCrew(farm, { ...options, onSent, captures: selection.toCapture, activeOnly: true })
+        verifyRenderer(deployed, [...new Set(selection.toCapture.map((item) => browserForMode(item.mode)))], crew)
+      }
+    }
 
     // Only missing pictures need older environments. Keep the chosen look, not every version of each baseline.
     const missing = selection.toCapture.flatMap(({ key }) => (manifest?.entries[key]?.image ? [] : [key]))
@@ -213,7 +256,7 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     /** Says what the run captures, once that is known. */
     const start = ({ toCapture, unaffected }: DecidedStories) => {
       const total = selection.toCapture.length + toCapture.length
-      const workers = crew.countWorkers(total)
+      const workers = crew?.countWorkers(total) ?? 0
       options.onStart?.({
         total,
         workers,
@@ -239,15 +282,17 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
       }
     }
 
-    const captured = await crew.capture(planStories(selection.toCapture), {
-      traces,
-      findBaseline,
-      rest: selection.rest && starting.then(({ rest }) => rest),
-      onResult(result) {
-        record(result)
-        onResult?.(letPass(result))
-      }
-    })
+    const captured = crew
+      ? await crew.capture(planStories(selection.toCapture), {
+          traces,
+          findBaseline,
+          rest: selection.rest && starting.then(({ rest }) => rest),
+          onResult(result) {
+            record(result)
+            onResult?.(letPass(result))
+          }
+        })
+      : { requestedFiles: new Set<string>() }
 
     const { unaffected, workers } = await starting
 
@@ -321,10 +366,8 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     }
 
     if (!part) {
-      await records.saveRun(
-        { ...run, pictureSizes: {}, missingPictures: [] },
-        mapAhead(read(), async (slice) => ({ ...slice, ...(await measurePictures(slice.results, options.blobs)) }))
-      )
+      const images = await baselineImages(options.blobs, run, async () => manifest)
+      await publishMeasuredRun(records, images, run, read)
     }
 
     const captures = !onlyStories
@@ -347,7 +390,7 @@ export async function runStorybook<Finished>(options: RunOptions<Finished>): Pro
     try {
       resultsOnDisk.close()
     } finally {
-      await crew.close()
+      await crew?.close()
     }
   }
 }

@@ -55,7 +55,7 @@ export function createAccessCheck({ audience, key, host, projects }: AccessOptio
 }
 
 /** Compares the hashes, so that the time it takes says nothing about the key. */
-async function isSame(a: string, b: string): Promise<boolean> {
+export async function isSame(a: string, b: string): Promise<boolean> {
   const [first, second] = await Promise.all(
     [a, b].map(async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", Buffer.from(text))))
   )

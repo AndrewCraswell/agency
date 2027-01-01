@@ -1,0 +1,41 @@
+name: Refracto storage maintenance
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency: refracto-retention
+
+jobs:
+  maintain:
+    if: >-
+      github.ref == 'refs/heads/main' && vars.REFRACTO_ADDRESS != '' && vars.REFRACTO_PRUNE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm install --global "$(jq --raw-output .packageManager package.json)"
+      - run: pnpm install --frozen-lockfile --filter "@repo/refracto-cloudflare..."
+      - name: Maintain hosted PR history
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REFRACTO_PRUNE: ${{ vars.REFRACTO_PRUNE }}
+          REFRACTO_RETENTION_DAYS: ${{ vars.REFRACTO_RETENTION_DAYS }}
+          REFRACTO_CLOSED_PR_DAYS: ${{ vars.REFRACTO_CLOSED_PR_DAYS }}
+          REFRACTO_CLI_ADDRESS: ${{ vars.REFRACTO_CLI_ADDRESS }}
+          R2_BUCKET: ${{ vars.REFRACTO_R2_BUCKET }}
+          R2_ACCOUNT_ID: ${{ secrets.REFRACTO_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.REFRACTO_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.REFRACTO_R2_SECRET_ACCESS_KEY }}
+        run: node packages/refracto-cloudflare/maintainHistory.ts

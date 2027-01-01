@@ -816,6 +816,7 @@ describe("stories that fail", () => {
       reason: "render",
       message: "Cannot read price",
       image: expect.any(String),
+      pictureSize: { width: 400, height: 300 },
       content: null,
       isKnown: false
     })

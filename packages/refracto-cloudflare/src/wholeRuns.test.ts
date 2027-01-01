@@ -71,8 +71,7 @@ function edited(storyId: string, isNewIssue: boolean | null = null, change: Part
           differentPixels: 5,
           totalPixels: 100,
           sizeChanged: false,
-          areas: [[2, 2, 5, 5]],
-          diffImage: "difference"
+          areas: [[2, 2, 5, 5]]
         },
         unstable: false
       }

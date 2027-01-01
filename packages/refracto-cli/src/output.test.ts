@@ -60,7 +60,7 @@ it("lists an unstable new story even when there are too many new stories to list
 })
 
 it("lists what flaky stories did apart, and leaves nothing to do", async () => {
-  const comparison = { status: "different", differentPixels: 4, totalPixels: 100, areas: [], diffImage: "d" } as const
+  const comparison = { status: "different", differentPixels: 4, totalPixels: 100, areas: [] } as const
   const visual = { status: "changed", image: "new", baseline: "old", unstable: false } as const
   const failed = { status: "failed", reason: "play", message: "No button.", image: null, content: null } as const
 

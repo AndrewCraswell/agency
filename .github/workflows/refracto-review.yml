@@ -307,7 +307,7 @@ jobs:
           dest="$RUNNER_TEMP/current-pending"
           mkdir -p "$dest"
           jq -r '.stories[][1] | (., .earlier[]?) | select(.pending) |
-            (.image, .ignored.image, .pending.comparison.diffImage) | strings | select(test("^[a-f0-9]{64}$"))' \
+            (.image, .ignored.image) | strings | select(test("^[a-f0-9]{64}$"))' \
             .refracto/cache/captures.json | sort -u | while read -r hash; do
               for ext in png webp; do
                 file="${hash:0:2}/$hash.$ext"

@@ -81,6 +81,11 @@ export async function startLocalFarm({ losesMachine = false, processors = 2 } = 
 
     const { pathname } = new URL(request.url)
 
+    // The local farm measures the browser on its first machine instead of deploying a manifest.
+    if (request.method === "GET" && pathname === "/renderer") {
+      return new Response(null, { status: 204 })
+    }
+
     if (pathname === "/runs") {
       const { program, ...plan }: RunPlan & { program: string } = JSON.parse(await request.text())
 
@@ -107,7 +112,11 @@ export async function startLocalFarm({ losesMachine = false, processors = 2 } = 
       return new Response(null, { status: 204 })
     }
 
-    return (await answerObject(objects, request)) ?? coordinator!.answerClient(request)
+    return (
+      (await answerObject(objects, request)) ??
+      coordinator?.answerClient(request) ??
+      new Response(null, { status: 404 })
+    )
   })
 
   onTestFinished(() => machines.forEach((machine) => machine.kill()))

@@ -1,19 +1,32 @@
+import { isDeepStrictEqual } from "node:util"
 import { githubHost } from "@better-apps/refracto/adapters/github/host"
-import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapters/projectObjects"
+import {
+  listImages,
+  projectFiles,
+  projectObjects,
+  type ProjectPlace
+} from "@better-apps/refracto/adapters/projectObjects"
+import { deployedRenderer, imageKeys } from "@better-apps/refracto/adapters/reviewPublisher"
 import { answerObject } from "@better-apps/refracto/farm/answerObject"
 import { createCoordinator, type Coordinator, type LastRun, type RunPlan } from "@better-apps/refracto/farm/coordinator"
 import { projectPath, readProjectPath } from "@better-apps/refracto/farm/projectPath"
+import { publishReview } from "@better-apps/refracto/farm/publishReview"
 import { waitForObject } from "@better-apps/refracto/farm/waitForObject"
 import { DurableObject, exports as own, WorkerEntrypoint, type EntrypointStub } from "cloudflare:workers"
 import { CAPTURE_SERVICE } from "../captureService.ts"
 import { r2Binding, type R2Bucket } from "../r2Binding.ts"
-import { createAccessCheck, readProjects } from "./accessCheck.ts"
+import { createAccessCheck, readProjects, isSame } from "./accessCheck.ts"
 import { farmObjects } from "./farmObjects.ts"
+import { imageIndex, type ImageDatabase } from "./imageIndex.ts"
 
 /** What the Worker is connected to, and its settings. */
 interface Environment {
   /** Where the pictures are. A dashboard can use the same bucket. */
   BUCKET: R2Bucket
+  IMAGES?: ImageDatabase
+  PUBLISH_KEY?: string
+  FARM_IMAGE?: string
+  RENDERER_MANIFEST?: string
   /** Lets a person's computer in, for every project. Without it, only workflows on GitHub can use the farm. It is a secret. */
   KEY?: string
   /** Each project, and the repository on GitHub whose workflows can use the farm for it, such as `acme/shop=ada/shop`. */
@@ -192,6 +205,23 @@ export class FarmRun extends DurableObject<Environment> {
       return new Response(null, { status: 410 })
     }
 
+    if (this.env.RENDERER_MANIFEST && new URL(request.url).pathname.endsWith("/ready")) {
+      const deployed = deployedRenderer(this.env.RENDERER_MANIFEST, this.env.FARM_IMAGE)
+      const machine: typeof deployed = await request.clone().json()
+      const expected = deployed.environment.browsers ?? [deployed.environment]
+      const actual = machine.environment.browsers ?? [machine.environment]
+
+      if (
+        machine.rendererId !== deployed.rendererId ||
+        !actual.length ||
+        !actual.every((item) => expected.some((browser) => isDeepStrictEqual(browser, item)))
+      ) {
+        this.#coordinator.lose(String(index), "The machine differs from the deployed renderer manifest.")
+
+        return new Response(null, { status: 409 })
+      }
+    }
+
     const response = await this.#coordinator.answerMachine(String(index), request)
 
     if (this.#coordinator.isOver() && !this.#isClosed) {
@@ -314,6 +344,36 @@ export default {
     const mayEnter = createAccessCheck({ audience: origin, key: environment.KEY, host: githubHost(), projects })
     const asked = readProjectPath(incoming)
 
+    if (
+      asked &&
+      incoming.method === "POST" &&
+      environment.PUBLISH_KEY &&
+      (await isSame(incoming.headers.get("authorization") ?? "", "Bearer " + environment.PUBLISH_KEY))
+    ) {
+      const { place, request } = asked
+
+      if (
+        !projects.some((item) => item.organization === place.organization && item.project === place.project) ||
+        !environment.IMAGES
+      ) {
+        return new Response(null, { status: 403 })
+      }
+
+      const files = projectFiles(r2Binding(environment.BUCKET), place)
+      const index = imageIndex(environment.IMAGES, projectPath(place), files)
+      const path = new URL(request.url).pathname
+
+      if (path === "/publish") {
+        return index.publish(() => publishReview(files, request, index.confirm))
+      }
+
+      if (path === "/retire") {
+        return index.retire(imageKeys.parse(await request.json()))
+      }
+
+      return new Response(null, { status: 404 })
+    }
+
     if (!asked || !(await mayEnter(incoming.headers.get("authorization"), asked.place))) {
       return new Response("This farm doesn't know you. Check its key, or its list of projects.", {
         status: 401,
@@ -323,7 +383,48 @@ export default {
 
     const { place, request } = asked
     const { pathname } = new URL(request.url)
-    const file = await answerObject(farmObjects(openFiles(environment.BUCKET, place)), request)
+    const files = openFiles(environment.BUCKET, place)
+
+    if (request.method === "GET" && pathname === "/renderer") {
+      return environment.RENDERER_MANIFEST
+        ? Response.json(deployedRenderer(environment.RENDERER_MANIFEST, environment.FARM_IMAGE))
+        : new Response(null, { status: 204 })
+    }
+
+    if (request.method === "POST" && pathname === "/image-inventory") {
+      const parsed = imageKeys.safeParse(await request.json())
+
+      if (!parsed.success) {
+        return new Response(null, { status: 400 })
+      }
+
+      const hashes = parsed.data
+
+      const stored = environment.IMAGES
+        ? await imageIndex(
+            environment.IMAGES,
+            projectPath(place),
+            projectFiles(r2Binding(environment.BUCKET), place)
+          ).lookup(hashes)
+        : await listImages(files.list.bind(files))
+
+      if (!stored) {
+        return new Response(null, { status: 204 })
+      }
+
+      const known = new Set(stored)
+      const bits = new Uint8Array(Math.ceil(hashes.length / 8))
+      hashes.forEach((hash, n) => {
+        if (known.has(hash)) {
+          const offset = Math.floor(n / 8)
+          bits[offset] = bits[offset]! + 2 ** (n % 8)
+        }
+      })
+
+      return new Response(bits)
+    }
+
+    const file = await answerObject(farmObjects(files), request)
 
     if (file) {
       return file

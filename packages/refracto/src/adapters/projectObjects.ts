@@ -1,5 +1,16 @@
 import type { DeletableObjects, ObjectStore } from "../contracts/objectStore.ts"
 
+/** Bound the memory of an inventory even when a project has years of history. Never use a partial listing. */
+export async function listImages(list: ObjectStore["list"]) {
+  const limit = 50_000
+  const prefix = "images/"
+  const entries = await list(prefix, limit + 1)
+
+  return entries.length > limit
+    ? null
+    : entries.flatMap(({ key }) => (key.endsWith(".png") ? [key.slice(prefix.length, -4)] : []))
+}
+
 /** Where everything of one project is kept. Both are IDs and not names, because names change, and two projects can share one. */
 export interface ProjectPlace {
   /** The organization or the team that the project belongs to. */
@@ -19,6 +30,7 @@ export function projectObjects(objects: ObjectStore, place: ProjectPlace): Objec
 
   return {
     name: objects.name,
+    ...(objects.conditionalCreate && { conditionalCreate: true }),
     has: async (key) => objects.has(folder + checkKey(key)),
     read: async (key, length) => objects.read(folder + checkKey(key), length),
     write: async (key, bytes, options) => objects.write(folder + checkKey(key), bytes, options),
@@ -28,6 +40,16 @@ export function projectObjects(objects: ObjectStore, place: ProjectPlace): Objec
 
       return found.map(({ key, version }) => ({ key: key.slice(folder.length), version }))
     }
+  }
+}
+
+/** Trusted publishers and maintenance jobs may remove files inside this project only. */
+export function projectFiles(objects: DeletableObjects, place: ProjectPlace): DeletableObjects {
+  const folder = folderOf(place)
+
+  return {
+    ...projectObjects(objects, place),
+    delete: async (keys) => objects.delete(keys.map((key) => folder + checkKey(key)))
   }
 }
 

@@ -1,9 +1,11 @@
 import { readdir, readFile, stat } from "node:fs/promises"
 import path from "node:path"
-import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
+import type { DeletableObjects, ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import type { StorybookStore } from "@better-apps/refracto/contracts/storybookStore"
 import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
-import { START_PAGE, storybookFolder } from "./storybookSite.ts"
+import { hashBytes } from "@better-apps/refracto/hash"
+import { publishPreview } from "./previewRetention.ts"
+import { ASSETS, START_PAGE, manifestKey } from "./storybookManifest.ts"
 
 const UPLOADS_AT_ONCE = 32
 
@@ -15,21 +17,19 @@ const MOST_BYTES = 500_000_000
 const MOST_FILES = 20_000
 
 /**
- * Keeps a project's Storybooks in an object store, where `storybookSite` finds them. The dashboard opens a Storybook once its
- * start page is there, so that page comes last. When an upload fails halfway, the run has no Storybook.
+ * Upload each distinct asset once per project. The manifest makes the run visible only after every write succeeds.
  */
 export function storybooksIn(
-  objects: ObjectStore,
+  objects: ObjectStore & Partial<Pick<DeletableObjects, "delete">>,
   { takesForks = false }: Pick<StorybookStore, "takesForks"> = {}
 ): StorybookStore {
   return {
     name: objects.name,
     takesForks,
-    async save(runId, buildDir) {
-      const folder = storybookFolder(runId)
+    async save(runId, buildDir, pullRequest) {
       const startPage = path.join(buildDir, START_PAGE)
       const files = (await listFiles(buildDir)).filter((file) => file !== path.join(buildDir, STATS_FILE))
-      const waiting = files.filter((file) => file !== startPage).values()
+      const waiting = files.values()
 
       if (!files.includes(startPage)) {
         throw new Error(`There is no Storybook in ${buildDir}, because it has no ${START_PAGE}.`)
@@ -41,6 +41,9 @@ export function storybooksIn(
         throw new Error("This Storybook is too large. The dashboard takes up to 500 MB and 20,000 files.")
       }
 
+      const entries = new Map<string, string>()
+      const known = new Set((await objects.list(ASSETS, Number.MAX_SAFE_INTEGER)).map(({ key }) => key))
+
       async function upload(file: string) {
         // Named as browsers ask for it, for example with `%20` for a space.
         const { pathname } = new URL(
@@ -48,10 +51,20 @@ export function storybooksIn(
           "http://a"
         )
 
-        await objects.write(folder + pathname.slice(1), await readFile(file), {
-          contentType: contentTypeOf(file),
-          isImmutable: true
-        })
+        const bytes = await readFile(file)
+        const hash = hashBytes(bytes)
+        const key = ASSETS + hash
+        entries.set(pathname.slice(1), hash)
+
+        if (known.has(key)) {
+          return
+        }
+
+        known.add(key)
+
+        if (!(await objects.write(key, bytes, { contentType: contentTypeOf(file), isImmutable: true }))) {
+          throw new Error("The Storybook asset could not be uploaded.")
+        }
       }
 
       async function uploadNext() {
@@ -61,9 +74,22 @@ export function storybooksIn(
       }
 
       await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, uploadNext))
-      await upload(startPage)
+
+      const manifest = new TextEncoder().encode(
+        JSON.stringify(Object.fromEntries([...entries].sort(([a], [b]) => a.localeCompare(b))))
+      )
+
+      if (
+        !(await objects.write(manifestKey(runId), manifest, { contentType: "application/json", isImmutable: true }))
+      ) {
+        throw new Error("The Storybook manifest could not be published.")
+      }
+
+      if (pullRequest !== undefined && objects.delete) {
+        return publishPreview({ ...objects, delete: objects.delete }, pullRequest, runId)
+      }
     },
-    has: (runId) => objects.has(storybookFolder(runId) + START_PAGE)
+    has: (runId) => objects.has(manifestKey(runId))
   }
 }
 

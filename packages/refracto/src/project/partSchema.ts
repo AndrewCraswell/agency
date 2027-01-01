@@ -35,7 +35,7 @@ const comparison = z.discriminatedUnion("status", [
     totalPixels: z.number(),
     sizeChanged: z.boolean(),
     areas: z.array(box),
-    diffImage: image
+    ignoredAreas: z.array(z.tuple([pixels, pixels, pixels, pixels])).optional()
   }),
   z.object({ status: z.literal("unavailable") })
 ])
@@ -141,6 +141,7 @@ const accessibility = z.discriminatedUnion("status", [
 const outcome = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("captured"),
+    pictureSize: viewportSchema.optional(),
     visual,
     accessibility,
     content: box.nullable(),
@@ -149,6 +150,7 @@ const outcome = z.discriminatedUnion("status", [
   }),
   z.object({
     status: z.literal("failed"),
+    pictureSize: viewportSchema.optional(),
     reason: failureReasonSchema,
     message: z.string(),
     image: image.nullable(),
@@ -192,6 +194,7 @@ export const savedFileEntry = z.tuple([z.string(), z.string().nullable()])
 export const savedAnswerEntry = z.tuple([z.string(), externalAnswer])
 
 const version = z.object({
+  pictureSize: viewportSchema.optional(),
   origin: z.string().optional(),
   approvedIgnored: ignored.optional(),
   test: test.optional(),

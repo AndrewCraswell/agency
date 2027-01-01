@@ -117,8 +117,7 @@ it("leaves out only the stories that look different when approving everything af
     differentPixels: 9,
     totalPixels: 100,
     sizeChanged: false,
-    areas: [],
-    diffImage: "diff"
+    areas: []
   })
 
   const project = await createRepository({

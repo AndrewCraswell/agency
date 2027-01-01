@@ -2,6 +2,7 @@ import { match, P } from "ts-pattern"
 import { z } from "zod"
 import { ChecksFileError, checksSchema } from "../checks.ts"
 import { DecisionRefusedError } from "../decisionRefused.ts"
+import { pictureType } from "../pngSize.ts"
 import { ClosedRunError } from "./closedRunError.ts"
 import { componentPage, issuePage, issueRows, summarizeIssues } from "./componentPages.ts"
 import { NotImplementedError } from "./notImplemented.ts"
@@ -412,10 +413,10 @@ async function jsonOrMissing<Input extends object>(value: Input | null): Promise
   return value ? streamJson(value) : sendProblem(404, "It doesn’t exist.")
 }
 
-function sendPicture(bytes: Uint8Array | null, type = "image/png"): Response {
+function sendPicture(bytes: Uint8Array | null, type?: string): Response {
   return bytes
     ? new Response(new Uint8Array(bytes), {
-        headers: { "cache-control": "public, max-age=31536000, immutable", "content-type": type }
+        headers: { "cache-control": "public, max-age=31536000, immutable", "content-type": type ?? pictureType(bytes) }
       })
     : sendProblem(404, "This picture isn’t on this machine.")
 }

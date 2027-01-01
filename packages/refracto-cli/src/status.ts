@@ -12,12 +12,11 @@ import {
   isChange,
   listChangedStories
 } from "@better-apps/refracto/review/local/describeChanges"
-import { findLooks } from "@better-apps/refracto/review/local/findPictures"
 import { runAddress, storyAddress } from "@better-apps/refracto/reviewAddress"
 import { readSlices, headOf, sliceRun } from "@better-apps/refracto/slicedRun"
 import { createSpool, type FileRange } from "@better-apps/refracto/spool"
 import { limitAsync } from "es-toolkit"
-import { exportPicture, pictureFolder, type PicturePlaces } from "./exportPicture.ts"
+import { exportPictures, pictureFolder, type PicturePlaces } from "./exportPicture.ts"
 import { listBlockingIssues } from "./issues.ts"
 import { measureDifference, type MeasuredDifference } from "./measureDifference.ts"
 import { loadProjectConfig, openLatestRun } from "./openProject.ts"
@@ -290,18 +289,8 @@ export async function describeForScripts(
   dashboardUrl = process.env.REFRACTO_ADDRESS
 ): Promise<StoryStatus> {
   const status = listReasons(result)
-  const looks = findLooks(result)
   const comparison = findComparison(result)
-  const diffImage = comparison?.status === "different" ? comparison.diffImage : null
-
-  const copy = async (name: "before" | "after" | "difference", image: string | null = null) =>
-    image && exportPicture(places, result, name, image)
-
-  const [before, after, difference] = await Promise.all([
-    copy("before", looks.before?.image),
-    copy("after", looks.after?.image),
-    copy("difference", diffImage)
-  ])
+  const { before, after, difference } = await exportPictures(places, result)
 
   return {
     id: result.storyId,

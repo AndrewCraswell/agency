@@ -2,14 +2,12 @@ import { projectObjects, type ProjectPlace } from "@better-apps/refracto/adapter
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { contentTypeOf } from "@better-apps/refracto/engine/contentTypes"
 import { readCookie, writeCookie } from "./cookies.ts"
+import { manifestKey, readAsset, START_PAGE } from "./storybookManifest.ts"
 
 const PASS = "refracto-pass"
 
 /** As long as a session in the dashboard. */
 const PASS_LIFE_SECONDS = 7.5 * 60 * 60
-
-/** The page that every Storybook starts with. It is uploaded last, so a Storybook that has it is complete. */
-export const START_PAGE = "index.html"
 
 /** The name of a run's own host: the project's ID, then the run's. */
 const RUN_HOST = /^([a-z\d]{1,20})-(\d{4}-\d\d-\d\dt[\d-]+z)$/
@@ -29,11 +27,6 @@ export function parseStorybookPath(pathname: string): StorybookPlace | null {
   const [, runId, file] = IN_STORYBOOKS.exec(pathname) ?? []
 
   return runId === undefined || file === undefined ? null : { runId, file }
-}
-
-/** Where the files of a run's Storybook are kept. */
-export function storybookFolder(runId: string): string {
-  return `storybooks/${runId}/`
 }
 
 /** Which run a pass is for. */
@@ -160,7 +153,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
 
       return {
         isolatesRuns,
-        has: (runId) => files.has(storybookFolder(runId) + START_PAGE),
+        has: (runId) => files.has(manifestKey(runId)),
         async letIn(runId, page) {
           const run = { project: place.project, runId }
           const endsAt = Date.now() + PASS_LIFE_SECONDS * 1000
@@ -214,7 +207,7 @@ export function storybookSite(options: StorybookSiteOptions): StorybookSite {
 
       const name = file || START_PAGE
       const found = await findProject(project)
-      const stored = found && (await projectObjects(objects, found).read(storybookFolder(runId) + name))
+      const stored = found && (await readAsset(projectObjects(objects, found), runId, name))
 
       return stored
         ? new Response(stored.bytes.slice(), {

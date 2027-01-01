@@ -6,7 +6,7 @@ import { hashBytes } from "../hash.ts"
 import { mapAhead, PAGES_AT_ONCE } from "../mapAhead.ts"
 import { joinTallies, NO_TALLY } from "../storyTally.ts"
 
-const PAGES = "run-slices/"
+export const PAGES = "run-slices/"
 
 /** How many pages one index names. Two levels are then enough for millions of results. */
 const MOST_ENTRIES = 100
@@ -47,10 +47,11 @@ export function pagesIn(objects: ObjectStore, join: (tallies: readonly Tally[]) 
     const hash = hashBytes(text)
 
     // Asking costs far less than writing, and most pages of most runs are already there.
-    if (!(await objects.has(PAGES + hash))) {
+    if (objects.conditionalCreate || !(await objects.has(PAGES + hash))) {
       await objects.write(PAGES + hash, await compressText(text), {
         contentType: "application/gzip",
-        isImmutable: true
+        isImmutable: true,
+        ...(objects.conditionalCreate && { createOnly: true })
       })
     }
 

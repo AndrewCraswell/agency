@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { setDetailsPanel } from "../../../testing/detailsPanel.ts"
 import { failsToAnswer, neverAnswers, withAccessibility, withLongNames } from "../../../testing/sources.ts"
 import { ProblemPage } from "./ProblemPage.tsx"
 
@@ -37,6 +38,7 @@ export const AlreadyFixed: Story = { parameters: { url: "/accessibility/gone" } 
 
 export const DetailsOpen: Story = {
   play: async ({ canvas, userEvent }) => {
+    await setDetailsPanel(true)
     await userEvent.click(await canvas.findByRole("button", { name: "Details" }))
     await canvas.findByText("axe-core")
   }
