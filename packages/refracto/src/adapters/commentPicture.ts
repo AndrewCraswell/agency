@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer"
 import type { Box } from "../contracts/runRecord.ts"
-import { readPngSize } from "../pngSize.ts"
+import { readPictureSize, pictureType } from "../pngSize.ts"
 
 /** Where the dashboard shows the pictures in Refracto's comments. */
 export const COMMENT_PICTURES = "/comment/pictures/"
@@ -49,7 +49,7 @@ function parseArea(text: string): Box[] {
 
 /** Draws a screenshot in a frame, with an outline around what to look at. All frames have one size, so that they line up. */
 export function drawCommentPicture(png: Uint8Array, areas: readonly Box[]): string | null {
-  const size = readPngSize(png)
+  const size = readPictureSize(png)
 
   if (!size || size.width === 0 || size.height === 0) {
     return null
@@ -70,7 +70,7 @@ export function drawCommentPicture(png: Uint8Array, areas: readonly Box[]): stri
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">
   <defs>
     <clipPath id="frame"><rect width="${WIDTH}" height="${HEIGHT}" rx="6" /></clipPath>
-    <image id="picture" width="${size.width}" height="${size.height}" href="data:image/png;base64,${Buffer.from(png).toString("base64")}" />
+    <image id="picture" width="${size.width}" height="${size.height}" href="data:${pictureType(png)};base64,${Buffer.from(png).toString("base64")}" />
   </defs>
   <g clip-path="url(#frame)">
     <svg width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 1 1" preserveAspectRatio="none"><use href="#picture" /></svg>

@@ -16,7 +16,7 @@ function captured(visual: Extract<StoryOutcome, { status: "captured" }>["visual"
 }
 
 function changed(differentPixels: number, violations?: FoundViolation[]) {
-  const size = { totalPixels: 1000, sizeChanged: false, areas: [[1, 2, 3, 4]], diffImage: "c" } as const
+  const size = { totalPixels: 1000, sizeChanged: false, areas: [[1, 2, 3, 4]] } as const
   const comparison = { status: "different", differentPixels, ...size } as const
 
   return captured({ status: "changed", image: "a", baseline: "b", unstable: false, comparison }, violations)

@@ -97,6 +97,43 @@ it("carries the results, the new images, and the approved ones to compare them w
   expect(await openParts(dataDir)).toEqual([])
 })
 
+it("passes references to a shared publisher without copying review files", async () => {
+  const dataDir = await createTemporaryFolder()
+  const store = localFolder(path.join(dataDir, "images"))
+  const image = await writeBlob(store, bytes("snapshot"))
+
+  const part = await startPart(
+    dataDir,
+    { index: 1, count: 1 },
+    {
+      ...store,
+      sharedWithPublisher: true,
+      read: async () => {
+        throw new Error("Unexpected download")
+      }
+    }
+  )
+
+  const result = createResult({
+    baseline: null,
+    outcome: {
+      status: "failed",
+      image,
+      content: null,
+      reason: "play",
+      message: "failed",
+      pictureSize: { width: 310, height: 92 }
+    }
+  })
+
+  await part.save(sliceRun(createRun([result])), [result.key], null)
+  const [saved] = await openParts(dataDir)
+  expect((await collect(saved!.readResults())).flat()).toEqual([result])
+  const separate = localFolder(path.join(dataDir, "separate"))
+  await collectImages(dataDir, separate)
+  expect(await separate.read(image)).toBeNull()
+})
+
 it("carries the small copies of new images, but doesn't trust any other", async () => {
   const dataDir = await createTemporaryFolder()
   const part = await startPart(dataDir, { index: 1, count: 1 }, localFolder(path.join(dataDir, "images")))

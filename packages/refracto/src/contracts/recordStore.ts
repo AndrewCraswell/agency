@@ -19,6 +19,8 @@ export interface RunFilter {
 
 /** Keeps the records of runs, and what people decided about them. */
 export interface RunStore {
+  /** A trusted publisher with direct access to the images. Return false for runs requiring local streaming. */
+  publishReview?(this: void, head: RunRecord, read: () => AsyncIterable<RunRecord>): Promise<boolean>
   name: string
   /**
    * Saves a run. One that doesn't fit into memory comes without its results, together with slices that have them in the order

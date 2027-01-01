@@ -2,12 +2,10 @@ import type { BlobStore } from "../contracts/blobStore.ts"
 import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { ImageComparison } from "../contracts/runRecord.ts"
 import { hashBytes } from "../hash.ts"
-import { readBlob, writeBlob } from "./blobs.ts"
 import type { ComparisonPool } from "./comparisonPool.ts"
 import { limitAreas } from "./ignoredAreas.ts"
 import type { IgnoredCapture } from "./ignoredElements.ts"
-import type { ImageDifference } from "./imageComparison.ts"
-import { findComparedImage, type StoredLook } from "./storedLook.ts"
+import { comparisonImages, findComparedImage, type StoredLook } from "./storedLook.ts"
 
 interface LookStore {
   blobs: BlobStore
@@ -42,16 +40,23 @@ export function isSameLook(a: StoredLook, b: StoredLook): boolean {
  * those were or how large. A look that was approved before anything was marked has only its whole image. Then only the
  * places that the elements cover now can be left out.
  */
-export async function compareLooks(store: LookStore, approved: StoredLook, look: Look): Promise<ImageComparison> {
-  const difference = await findDifference(store, approved, look)
-
-  if (difference.status !== "different") {
-    return difference
+export async function compareLooks(
+  { blobs, comparisons }: LookStore,
+  approved: StoredLook,
+  look: Look
+): Promise<ImageComparison> {
+  if (isSameLook(approved, look.stored)) {
+    return { status: "same" }
   }
 
-  const { diffPng, ...details } = difference
+  const inputs = comparisonImages(approved, look)
+  const before = await blobs.read(inputs.before)
 
-  return { ...details, diffImage: await writeBlob(store.blobs, diffPng) }
+  if (!before) {
+    return { status: "unavailable" }
+  }
+
+  return comparisons.compare(before, inputs.after, inputs.areas)
 }
 
 /** Whether two captures of a story agree, apart from the elements that they ignore. */
@@ -96,24 +101,4 @@ export async function writeLook(blobs: BlobStore, { image, ignored, stored }: Lo
   if (ignored && stored.ignored && stored.ignored.image === named.ignored?.image) {
     await blobs.write(stored.ignored.image, ignored.image)
   }
-}
-
-async function findDifference(
-  { blobs, comparisons }: LookStore,
-  approved: StoredLook,
-  look: Look
-): Promise<ImageDifference | { status: "unavailable" }> {
-  if (isSameLook(approved, look.stored)) {
-    return { status: "same" }
-  }
-
-  const before = await readBlob(blobs, findComparedImage(approved))
-
-  if (!before) {
-    return { status: "unavailable" }
-  }
-
-  const after = approved.ignored && look.ignored ? look.ignored.image : look.image
-
-  return comparisons.compare(before, after, look.ignored?.areas)
 }

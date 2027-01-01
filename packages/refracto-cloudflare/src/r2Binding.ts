@@ -1,4 +1,5 @@
 import type { DeletableObjects, ObjectVersion } from "@better-apps/refracto/contracts/objectStore"
+import { unpack } from "./packedObjects.ts"
 
 /** The most that R2 lists or deletes at once. */
 const PAGE_SIZE = 1000
@@ -9,12 +10,15 @@ export interface R2Bucket {
   get(
     key: string,
     options?: { range?: { offset: number; length: number } }
-  ): Promise<{ etag: string; arrayBuffer(): Promise<ArrayBuffer> } | null>
+  ): Promise<{ etag: string; customMetadata?: Record<string, string>; arrayBuffer(): Promise<ArrayBuffer> } | null>
   /** Returns null when the object no longer has the expected version. */
   put(
     key: string,
     value: Uint8Array,
-    options: { httpMetadata: { contentType: string; cacheControl?: string }; onlyIf?: { etagMatches: string } }
+    options: {
+      httpMetadata: { contentType: string; cacheControl?: string }
+      onlyIf?: { etagMatches: string } | { etagDoesNotMatch: string }
+    }
   ): Promise<object | null>
   list(options: { prefix: string; limit: number; cursor?: string; startAfter?: string }): Promise<{
     objects: readonly { key: string; etag: string }[]
@@ -26,18 +30,29 @@ export interface R2Bucket {
 
 /** Keeps files in the bucket that is connected to a Worker. That needs no keys, and is faster than R2's address. */
 export function r2Binding(bucket: R2Bucket): DeletableObjects {
-  return {
+  const store: DeletableObjects = {
     name: "Cloudflare R2",
+    conditionalCreate: true,
     has: async (key) => (await bucket.head(key)) !== null,
     async read(key, length) {
       const stored = await bucket.get(key, length === undefined ? undefined : { range: { offset: 0, length } })
 
-      return stored && { bytes: new Uint8Array(await stored.arrayBuffer()), version: stored.etag }
+      return (
+        stored &&
+        unpack(
+          { bytes: new Uint8Array(await stored.arrayBuffer()), version: stored.etag },
+          stored.customMetadata,
+          length,
+          () => store.read(key)
+        )
+      )
     },
-    async write(key, bytes, { contentType, isImmutable, replaces }) {
+    async write(key, bytes, { contentType, isImmutable, replaces, createOnly }) {
       const saved = await bucket.put(key, bytes, {
         httpMetadata: { contentType, ...(isImmutable && { cacheControl: "public, max-age=31536000, immutable" }) },
-        ...(replaces !== undefined && { onlyIf: { etagMatches: replaces } })
+        ...(createOnly
+          ? { onlyIf: { etagDoesNotMatch: "*" } }
+          : replaces !== undefined && { onlyIf: { etagMatches: replaces } })
       })
 
       return saved !== null
@@ -66,4 +81,6 @@ export function r2Binding(bucket: R2Bucket): DeletableObjects {
       }
     }
   }
+
+  return store
 }

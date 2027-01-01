@@ -1,4 +1,6 @@
-import { readFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
 import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { RepositoryAccess, RepositoryHost } from "@better-apps/refracto/contracts/repositoryHost"
@@ -34,7 +36,8 @@ import { r2Binding } from "./r2Binding.ts"
 import { reviewers } from "./reviewers.ts"
 import type { Role } from "./role.ts"
 import { runRows } from "./runRows.ts"
-import { storybookSite, storybookFolder, START_PAGE } from "./storybookSite.ts"
+import { storybooksIn } from "./storybooksIn.ts"
+import { storybookSite } from "./storybookSite.ts"
 import { workosMembers } from "./workosMembers.ts"
 
 const ORIGIN = "https://refracto.example.com"
@@ -107,9 +110,14 @@ async function addProject(organizationId: string, name: string, isOpenToEveryone
     startedAt: EARLIER
   })
   await imagesIn(objects).write(image, picture)
-  await objects.write(`${storybookFolder(STORYBOOK_RUN)}${START_PAGE}`, new TextEncoder().encode(name), {
-    contentType: "text/html"
-  })
+  const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
+
+  try {
+    await writeFile(path.join(directory, "index.html"), name)
+    await storybooksIn(objects).save(STORYBOOK_RUN, directory)
+  } finally {
+    await rm(directory, { recursive: true })
+  }
 
   return id!
 }

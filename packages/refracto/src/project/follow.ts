@@ -184,24 +184,29 @@ export async function followRun(options: FollowOptions): Promise<void> {
     }
   }
 
-  async function uploadStorybook(target: NonNullable<typeof store>): Promise<void> {
+  async function uploadStorybook(target: NonNullable<typeof store>): Promise<void | "superseded"> {
     try {
       await fetchArtifact(storybookArtifact, STORYBOOK_DIR)
-      await target.save(id, STORYBOOK_DIR)
+      const result = await target.save(id, STORYBOOK_DIR, started.pullRequest?.number)
+
+      if (result === "superseded") {
+        return result
+      }
+
       hasStorybook = true
       report({ type: "storybookReady" })
     } catch (error) {
       // The pictures can still be reviewed.
       failure = asFailure(error)
+    } finally {
+      started.isUploadingStorybook = false
+      await updateStarted()
     }
-
-    started.isUploadingStorybook = false
-    await updateStarted()
   }
 
   async function publishStorybook(target: NonNullable<typeof store>): Promise<void> {
-    if (!hasStorybook) {
-      await uploadStorybook(target)
+    if (!hasStorybook && (await uploadStorybook(target)) === "superseded") {
+      return
     }
 
     await show({

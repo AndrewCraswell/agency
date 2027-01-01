@@ -1,6 +1,5 @@
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { FailureReason, RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
-import { readBlob } from "@better-apps/refracto/engine/blobs"
 import {
   hasFailedAccessibility,
   hasNewFailure,
@@ -152,7 +151,7 @@ async function viewMode(
 
 /** Reads the size without the whole picture. */
 async function readSize(blobs: BlobStore, image: string): Promise<ModeOfStory["size"]> {
-  const bytes = await readBlob(blobs, image)
+  const bytes = await blobs.read(image)
 
   if (!bytes || bytes.length < PNG_SIZE.height + 4) {
     return null

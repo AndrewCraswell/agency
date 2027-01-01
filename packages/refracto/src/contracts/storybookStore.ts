@@ -7,7 +7,7 @@ export interface StorybookStore {
    */
   takesForks?: boolean
   /** When this fails halfway, the run has no Storybook. */
-  save(runId: string, buildDir: string): Promise<void>
+  save(runId: string, buildDir: string, pullRequest?: number): Promise<void | "superseded">
   /** Whether the run has a complete Storybook. */
   has(runId: string): Promise<boolean>
 }

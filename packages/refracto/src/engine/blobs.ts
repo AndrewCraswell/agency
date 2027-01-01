@@ -1,15 +1,29 @@
+import { once } from "es-toolkit"
 import type { BlobStore } from "../contracts/blobStore.ts"
 import { hashBytes } from "../hash.ts"
+import { PICTURE_HEADER_BYTES, readPictureSize } from "../pngSize.ts"
 
-/** Reads a blob and checks it still matches its hash, so a damaged image never reaches a comparison. */
-export async function readBlob(store: BlobStore, hash: string): Promise<Uint8Array | null> {
-  const bytes = await store.read(hash)
+export async function hasBlob(store: BlobStore, hash: string): Promise<boolean> {
+  return store.has ? store.has(hash) : Boolean(readPictureSize(await store.read(hash, PICTURE_HEADER_BYTES)))
+}
 
-  if (bytes && hashBytes(bytes) !== hash) {
-    throw new Error(`The image ${hash} in "${store.name}" is damaged. Delete it, then run Refracto again.`)
+/** Scope both the inventory and in-flight lookups to one selection or publication. */
+export function imagePresence(store: BlobStore) {
+  const inventory = once(async () => store.inventory?.())
+  const found = new Map<string, Promise<boolean>>()
+
+  async function lookup(hash: string) {
+    const contains = await inventory()
+
+    return contains ? contains(hash) : hasBlob(store, hash)
   }
 
-  return bytes
+  return (hash: string) => {
+    const answer = found.get(hash) ?? lookup(hash)
+    found.set(hash, answer)
+
+    return answer
+  }
 }
 
 export async function writeBlob(store: BlobStore, bytes: Uint8Array): Promise<string> {

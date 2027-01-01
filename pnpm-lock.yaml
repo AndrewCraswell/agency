@@ -1197,6 +1197,9 @@ importers:
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
+      sharp:
+        specifier: 0.35.3
+        version: 0.35.3(@types/node@24.13.2)
       ts-pattern:
         specifier: ^5.9.0
         version: 5.9.0
@@ -1321,6 +1324,9 @@ importers:
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
+      sharp:
+        specifier: 0.35.3
+        version: 0.35.3(@types/node@24.13.2)
       zod:
         specifier: ^4.4.3
         version: 4.6.7
@@ -33331,7 +33337,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.3
       '@img/sharp-win32-x64': 0.35.3
       '@types/node': 24.13.2
-    optional: true
 
   sharp@0.35.3(@types/node@26.5.1):
     dependencies:

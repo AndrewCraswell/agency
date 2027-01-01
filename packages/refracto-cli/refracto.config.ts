@@ -2,7 +2,7 @@ import { defineConfig } from "@better-apps/refracto"
 import { containerRunner } from "@better-apps/refracto-container"
 import { localFiles } from "@better-apps/refracto/adapters/localFiles"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
-import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import { projectFiles } from "@better-apps/refracto/adapters/projectObjects"
 import { findProjectId } from "@better-apps/refracto/reviewAddress"
 
 /** Refracto reviews the screens of its own command line. */
@@ -31,7 +31,7 @@ async function openCloud() {
     import("../refracto-cloudflare/src/storybooksIn.ts")
   ])
 
-  const objects = projectObjects(r2FromEnvironment(process.env), { organization: "betterapps", project })
+  const objects = projectFiles(r2FromEnvironment(process.env), { organization: "betterapps", project })
 
   return {
     blobs: imagesIn(objects),

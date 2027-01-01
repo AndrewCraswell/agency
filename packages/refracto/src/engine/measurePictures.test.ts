@@ -1,11 +1,12 @@
 import { PNG } from "pngjs"
-import { expect, it } from "vite-plus/test"
+import { expect, it, vi } from "vite-plus/test"
 import { imagesIn } from "../adapters/objectStorage.ts"
 import type { IgnoredElements } from "../contracts/ignoredElements.ts"
 import type { StoryOutcome, VisualResult } from "../contracts/runRecord.ts"
 import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { createResult, createRun } from "../fixtures/results.ts"
-import { measurePictures } from "./measurePictures.ts"
+import { imagePresence } from "./blobs.ts"
+import { measurePictures, pictureMeasurements } from "./measurePictures.ts"
 
 const { environment } = createRun([])
 const comparison = { status: "unavailable" } as const
@@ -17,6 +18,50 @@ const captured = (visual: VisualResult, ignored?: IgnoredElements): StoryOutcome
   visual,
   accessibility: { status: "off" },
   content: null
+})
+
+it("uses a single fresh inventory for a run, including duplicate hashes and evictions", async () => {
+  const objects = memoryObjects()
+  const list = vi.spyOn(objects, "list")
+  const blobs = imagesIn(objects)
+  await blobs.write("known", new Uint8Array([1]))
+  const read = vi.spyOn(objects, "read")
+  const has = vi.spyOn(objects, "has")
+
+  const result = createResult({
+    baseline: null,
+    outcome: {
+      status: "captured",
+      visual: { status: "unchanged", image: "known", unstable: false },
+      content: null,
+      accessibility: { status: "off" },
+      pictureSize: { width: 41, height: 22 }
+    }
+  })
+
+  const measure = pictureMeasurements(blobs)
+  const pages = await Promise.all([measurePictures([result, result], measure), measurePictures([result], measure)])
+  expect(pages.map((page) => page.pictureSizes)).toEqual([{ known: [41, 22] }, { known: [41, 22] }])
+  expect(list).toHaveBeenCalledTimes(1)
+  expect(has).not.toHaveBeenCalled()
+  expect(read).not.toHaveBeenCalled()
+  await objects.delete(["images/known.png"])
+  expect(await measurePictures([result], pictureMeasurements(blobs))).toEqual({
+    missingPictures: ["known"],
+    pictureSizes: {}
+  })
+  expect(await imagePresence(blobs)("known")).toBe(false)
+})
+
+it("coalesces concurrent presence checks without carrying cache hits between runs", async () => {
+  const blobs = imagesIn(memoryObjects())
+  const has = vi.fn<() => Promise<boolean>>(async () => true)
+  const cache = { ...blobs, inventory: async () => null, has }
+  const check = imagePresence(cache)
+  await Promise.all([check("first"), check("first"), check("second")])
+  expect(has).toHaveBeenCalledTimes(2)
+  has.mockResolvedValue(false)
+  expect(await imagePresence(cache)("first")).toBe(false)
 })
 
 it("measures every picture that a review shows, and names the ones that are gone", async () => {
@@ -63,7 +108,7 @@ it("measures every picture that a review shows, and names the ones that are gone
       }),
       createResult({ baseline: { image: "removed", violations: {} }, outcome: { status: "removed" } })
     ],
-    blobs
+    pictureMeasurements(blobs)
   )
 
   expect(measured).toEqual({

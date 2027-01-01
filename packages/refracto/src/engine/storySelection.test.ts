@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vite-plus/test"
+import { localFiles } from "../adapters/localFiles.ts"
+import { imagesIn } from "../adapters/objectStorage.ts"
 import type { BaselineManifest } from "../contracts/baselines.ts"
 import type { StoryOutcome, StoryResult } from "../contracts/runRecord.ts"
 import type { StoryFingerprints } from "../contracts/storyFingerprints.ts"
+import { memoryObjects } from "../fixtures/memoryObjects.ts"
 import { contrast, createResult, createRun } from "../fixtures/results.ts"
 import { planCaptures } from "./capturePlan.ts"
 import {
+  reuseChecks,
   hashFile,
   joinSavedCaptures,
   saveCaptures,
@@ -15,6 +19,24 @@ import {
 import { createTraceLog, type StoryTrace } from "./storyTrace.ts"
 
 const { environment, modes } = createRun([])
+
+it("checks for stored images by hash without downloading them", async () => {
+  const objects = memoryObjects()
+
+  const blobs = imagesIn({
+    ...objects,
+    read: async () => {
+      throw new Error("Unexpected download")
+    }
+  })
+
+  const scope = { environment, project: "shop", branch: "buttons", commit: "abc" }
+  const checks = reuseChecks(blobs, localFiles(), scope, [], null)
+  await blobs.write("stored", new Uint8Array([1]))
+  expect(await checks.hasImage("stored")).toBe(true)
+  expect(await checks.hasImage("evicted")).toBe(false)
+})
+
 const conditions = { settings: "settings", environment, rendererId: "image-1" }
 const bytes = (text: string) => new TextEncoder().encode(text)
 
@@ -168,7 +190,7 @@ describe("selectStories", () => {
     })
   })
 
-  it("reuses a stable change only while its baseline, image and difference are available", async () => {
+  it("reuses a stable change only while its baseline and image are available", async () => {
     const visual = {
       status: "changed",
       image: "after",
@@ -176,7 +198,6 @@ describe("selectStories", () => {
       unstable: false,
       comparison: {
         status: "different",
-        diffImage: "diff",
         differentPixels: 1,
         totalPixels: 2,
         sizeChanged: false,
@@ -185,9 +206,9 @@ describe("selectStories", () => {
     } as const
 
     const since = save([resultOf("button"), resultOf("card", { visual })], before)
-    const hasImage = async () => true
+    const hasImage = async (hash: string) => hash !== "diff"
     expect(await select({ since, hasImage })).toMatchObject({ captured: [] })
-    expect(await select({ since, hasImage: async (hash) => hash !== "diff" })).toMatchObject({ captured: ["card"] })
+    expect(await select({ since, hasImage: async (hash) => hash !== "after" })).toMatchObject({ captured: ["card"] })
     expect(
       await select({ since, hasImage, manifest: manifestOf({ button: "image-of-button", card: "other" }) })
     ).toMatchObject({ captured: ["card"] })

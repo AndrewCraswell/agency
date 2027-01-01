@@ -1,7 +1,7 @@
 import type { BlobStore } from "../../contracts/blobStore.ts"
 import type { LinePicture } from "../../contracts/runLines.ts"
 import type { RunRecord } from "../../contracts/runRecord.ts"
-import { PNG_HEADER_BYTES, readPngSize } from "../../pngSize.ts"
+import { PICTURE_HEADER_BYTES, readPictureSize } from "../../pngSize.ts"
 import { PREVIEW_WIDTH, PREVIEWS } from "../../preview.ts"
 import type { Picture } from "../model.ts"
 
@@ -41,7 +41,7 @@ export function createPictureFinder(blobs: BlobStore, address = ""): PictureFind
 
   async function readSize(hash: string): Promise<Size | null> {
     try {
-      const size = readPngSize(await blobs.read(hash, PNG_HEADER_BYTES))
+      const size = readPictureSize(await blobs.read(hash, PICTURE_HEADER_BYTES))
 
       if (size) {
         learn(hash, size)

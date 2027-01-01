@@ -53,7 +53,8 @@ jobs:
         VITEST_MAX_WORKERS=2
         TURBO_TEAM=${{ vars.TURBO_TEAM }}
       prepare: |
-        sudo apt-get update && sudo apt-get install --yes ngspice
+        sudo apt-get update && sudo apt-get install --yes ngspice libpng-dev
+        bash packages/refracto/native/build.sh
         # Legislation's Storybook tests run in the Chromium of its own Playwright version.
         pnpm --filter legislation-web exec playwright install --with-deps chromium
     secrets:

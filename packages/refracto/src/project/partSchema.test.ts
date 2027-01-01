@@ -9,7 +9,6 @@ import { partSchema } from "./partSchema.ts"
 
 const image = hashBytes("image")
 const baseline = hashBytes("baseline")
-const diffImage = hashBytes("difference")
 const { environment } = createRun([])
 
 const comparison = {
@@ -17,8 +16,7 @@ const comparison = {
   differentPixels: 4,
   totalPixels: 100,
   sizeChanged: false,
-  areas: [[0, 0, 2, 2]],
-  diffImage
+  areas: [[0, 0, 2, 2]]
 } as const
 
 const element = {

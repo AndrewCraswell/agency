@@ -9,6 +9,7 @@ import type {
   VisualResult
 } from "../contracts/runRecord.ts"
 import type { TestRecord } from "../contracts/testRecord.ts"
+import { readPngSize } from "../pngSize.ts"
 import { checkAccessibility, markNewViolations, type AxeSource, type CheckCache } from "./accessibility.ts"
 import { writeBlob } from "./blobs.ts"
 import type { PlannedStory } from "./captureStories.ts"
@@ -192,6 +193,7 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
         reason,
         message,
         image: image && (await writeBlob(blobs, image)),
+        pictureSize: readPngSize(image) ?? undefined,
         content,
         isKnown: isKnown(first),
         ...(!baseline && (previous || knownFailure) && { hasEarlierBaseline: true }),
@@ -248,7 +250,16 @@ export async function startCaptureWorker(options: CaptureWorkerOptions): Promise
     /** Saves the images that belong to a result. */
     const describe = async (visual: VisualResult, ignored = look.stored.ignored) => {
       await clock.time("save", writeLook(blobs, look, { image: visual.image, ignored }))
-      const outcome: StoryOutcome = { status: "captured", visual, ...details, ...(ignored && { ignored }) }
+      // A tolerated difference can keep the approved picture instead of the one we just took.
+      const pictureSize = visual.image === look.stored.image && readPngSize(look.image)
+
+      const outcome: StoryOutcome = {
+        status: "captured",
+        visual,
+        ...details,
+        ...(pictureSize && { pictureSize }),
+        ...(ignored && { ignored })
+      }
 
       return { outcome, viewport: counted.viewport }
     }

@@ -4,14 +4,14 @@ import path from "node:path"
 import { Worker } from "node:worker_threads"
 import type { Box } from "../contracts/runRecord.ts"
 import type { ComparisonReply, ComparisonRequest } from "./comparisonThread.ts"
-import type { ImageDifference } from "./imageComparison.ts"
+import type { Measurement } from "./imageComparison.ts"
 
 /** Beside this file, and with the same extension: `.ts` in this repository, and `.js` in the published package. */
 const threadFile = new URL(`comparisonThread${path.extname(import.meta.url)}`, import.meta.url)
 
 export interface ComparisonPool {
   /** Nothing counts as a change inside the ignored areas, which are places in `after`. */
-  compare(before: Uint8Array, after: Uint8Array, ignoredAreas?: readonly Box[]): Promise<ImageDifference>
+  compare(before: Uint8Array, after: Uint8Array, ignoredAreas?: readonly Box[]): Promise<Measurement>
   close(): Promise<void>
 }
 

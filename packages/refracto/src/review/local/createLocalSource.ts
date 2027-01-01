@@ -17,7 +17,6 @@ import {
   type Asked,
   type Panel
 } from "../../engine/answers.ts"
-import { readBlob } from "../../engine/blobs.ts"
 import {
   holdsBackApprovals,
   isLeftOpen,
@@ -898,7 +897,7 @@ export function createLocalSource(options: LocalSourceOptions): StreamedSource {
     markNoticesRead: async () => notImplemented("notifications"),
     async readPicture(id) {
       // The ID comes from a web address and becomes part of a file path.
-      return HASH.test(id) ? readBlob(blobs, id) : null
+      return HASH.test(id) ? blobs.read(id) : null
     },
     async readPreview(id) {
       return HASH.test(id) ? ((await blobs.previews?.read(id)) ?? null) : null

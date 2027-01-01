@@ -17,8 +17,7 @@ function changeOf(differentPixels: number, more: { unstable?: boolean; unstableI
       differentPixels,
       totalPixels: 10_000,
       sizeChanged: false,
-      areas: [],
-      diffImage: ""
+      areas: []
     },
     unstable: false,
     ...more

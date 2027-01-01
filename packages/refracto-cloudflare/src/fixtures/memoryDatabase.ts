@@ -5,12 +5,16 @@ import type { D1Database, D1Statement, SqlValue } from "../organizationRecords.t
 const MIGRATIONS = new URL("../../migrations/", import.meta.url)
 
 /** Stands in for a database that is connected to a Worker. Cloudflare's is SQLite too. */
-export async function memoryDatabase(): Promise<D1Database> {
+export async function memoryDatabase(extraSchema?: string): Promise<D1Database> {
   const database = new DatabaseSync(":memory:")
   const files = (await readdir(MIGRATIONS)).filter((file) => file.endsWith(".sql")).toSorted()
 
   for (const file of files) {
     database.exec(await readFile(new URL(file, MIGRATIONS), "utf8"))
+  }
+
+  if (extraSchema) {
+    database.exec(extraSchema)
   }
 
   function toStatement(query: string, values: readonly SqlValue[] = []): D1Statement {

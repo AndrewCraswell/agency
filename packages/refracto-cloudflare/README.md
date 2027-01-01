@@ -10,12 +10,12 @@ also [capture on many machines at once](#capture-on-a-farm).
 import { defineConfig } from "@better-apps/refracto"
 import { localFiles } from "@better-apps/refracto/adapters/localFiles"
 import { imagesIn, runsIn } from "@better-apps/refracto/adapters/objectStorage"
-import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import { projectFiles } from "@better-apps/refracto/adapters/projectObjects"
 import { r2 } from "@repo/refracto-cloudflare/r2"
 import { storybooksIn } from "@repo/refracto-cloudflare/storybooksIn"
 
 const bucket = r2({ accountId, bucket: "refracto", accessKeyId, secretAccessKey })
-const objects = projectObjects(bucket, { organization: "acme", project: "shop" })
+const objects = projectFiles(bucket, { organization: "acme", project: "shop" })
 
 export default defineConfig({
   blobs: imagesIn(objects),
@@ -28,6 +28,8 @@ The approved baselines stay in git. The keys come from an R2 API token that can 
 bucket. Everything of a project is in one folder, `<organization>/<project>/`, and nothing that Refracto does for this
 project can reach outside of it. Both are IDs that you choose once: up to 20 small letters and digits. They can't change
 later, because the files don't move along.
+
+See [PR storage and compression](retention.md) for the latest Storybook, review history and maintenance settings.
 
 ## Host the dashboard
 
@@ -263,6 +265,33 @@ export default defineConfig({
 
 Then name the farm in the project's [Refracto config](../refracto/README.md#capture-on-a-farm). A new version of
 Refracto works with the same image. Build a new one only when the capture image changes.
+
+### Incremental farm runs
+
+After pushing the farm image, generate a renderer manifest from the pinned reference on a Linux amd64 Docker host.
+
+```sh
+node packages/refracto/src/farm/measureImage.ts "$FARM_IMAGE" > renderer.json
+```
+
+Use the same immutable reference for the container and the Worker binding `FARM_IMAGE`. Bind the JSON text as
+`RENDERER_MANIFEST`. The probe launches all four browsers and measures the pixels of the environment test page. Deploy
+the manifest and image together. A mismatch stops the run. Without a manifest the farm measures the live browsers before
+selecting work.
+
+For indexed publishing, initialize a dedicated D1 database with [farm-index.sql](farm-index.sql) and bind it as
+`IMAGES`. Give the Worker a separate `PUBLISH_KEY` secret. Keep this key out of PR jobs, farm clients and containers.
+Configure the trusted publisher and retention job with `REFRACTO_PUBLISHER` (the Worker origin) and
+`REFRACTO_PUBLISH_KEY`. In the publisher, spread `reviewPublisher({ address, key, organization, project })` from
+`@better-apps/refracto/adapters/reviewPublisher` alongside `runsIn(objects)` in the records adapter. The farm, publisher
+and maintenance job must share the same project and bucket.
+
+Only the trusted joiner submits validated PR results. The Worker checks image references, saves pages with conditional
+writes, then writes the run record and indexes. Main promotion and reviews above 12 MiB uncompressed stream through the
+regular storage adapter. The first indexed publication verifies unknown hashes in R2. A missing index entry causes
+recapture. Keep all image deletion under the retention job so it can retire index entries before deleting objects. Do
+not use bucket lifecycle expiration for these images. If storage is replaced, clear the corresponding project index
+before enabling reuse. Publications hold shared leases and retirement requires an exclusive lease.
 
 ### Measure startup
 

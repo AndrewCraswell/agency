@@ -28,8 +28,8 @@ export type ImageComparison =
       sizeChanged: boolean
       /** The parts of the image that differ. Together they cover every different pixel. */
       areas: readonly Box[]
-      /** Hash of an image that marks the differences. */
-      diffImage: string
+      /** Original mask when the display groups a large number of ignored areas. */
+      ignoredAreas?: readonly Box[]
     }
   /** The other image is missing from the blob store. */
   | { status: "unavailable" }
@@ -107,6 +107,8 @@ export type FailureReason = "missing" | "render" | "play" | "timeout" | "browser
 export type StoryOutcome =
   | {
       status: "captured"
+      /** Pixel dimensions of the named image, measured before upload. */
+      pictureSize?: Viewport
       visual: VisualResult
       accessibility: AccessibilityResult
       /** The part of the image that the story draws on, or null when it draws nothing. The rest of the page is empty. */
@@ -118,6 +120,7 @@ export type StoryOutcome =
     }
   | {
       status: "failed"
+      pictureSize?: Viewport
       reason: FailureReason
       message: string
       /** What the page looked like at that moment, or null when it couldn't answer. */

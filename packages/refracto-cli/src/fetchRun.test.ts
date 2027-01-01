@@ -10,7 +10,9 @@ import { createTemporaryFolder } from "@better-apps/refracto/fixtures/temporaryF
 import { fetchRun } from "@better-apps/refracto/project/fetchRun"
 import { startPart } from "@better-apps/refracto/project/partFiles"
 import { sliceRun } from "@better-apps/refracto/slicedRun"
+import { PNG } from "pngjs"
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test"
+import { testPng } from "./fixtures/testPng.ts"
 import { reportOtherRun, type StatusFlags } from "./status.ts"
 
 const COMMIT = "9b1f0c4e7a52d83f6e0b9c7d15a4f2836bd07e91"
@@ -88,15 +90,14 @@ function createGithub({
         null
       )
     },
-    saveImage: async (content: string) =>
-      writeBlob(localFolder(path.join(await captured, "images")), Buffer.from(content))
+    saveImage: async (content: string) => writeBlob(localFolder(path.join(await captured, "images")), testPng(content))
   }
 }
 
 type FakeGithub = ReturnType<typeof createGithub>
 
 async function createChange(github: FakeGithub, storyId = "button--primary"): Promise<StoryResult> {
-  const [baseline, image, diffImage] = await Promise.all(["old", "new", "red"].map(github.saveImage))
+  const [baseline, image] = await Promise.all(["before", "after"].map(github.saveImage))
 
   return createResult({
     key: `${storyId}/default`,
@@ -113,8 +114,7 @@ async function createChange(github: FakeGithub, storyId = "button--primary"): Pr
           differentPixels: 5,
           totalPixels: 100,
           sizeChanged: false,
-          areas: [[0, 0, 5, 1]],
-          diffImage: diffImage!
+          areas: [[0, 0, 5, 1]]
         },
         unstable: false
       },
@@ -172,9 +172,10 @@ it("prints how the pull request stands, with the approved pictures next to the n
   expect(github.downloads).toEqual([
     { repository: "github.com/acme/web", workflowRun: 5, name: "refracto-part-*-of-apps-shop" }
   ])
-  expect(
-    await Promise.all(["before", "after", "difference"].map((name) => readFile(`${story}/${name}.png`, "utf8")))
-  ).toEqual(["old", "new", "red"])
+  expect(await readFile(`${story}/before.png`)).toEqual(testPng("before"))
+  expect(await readFile(`${story}/after.png`)).toEqual(testPng("after"))
+  const diff = PNG.sync.read(await readFile(`${story}/difference.png`))
+  expect([...diff.data.subarray(0, 4)]).toEqual([255, 0, 0, 255])
 })
 
 it("keeps the run out of the runs that someone can approve, and git away from the pictures", async () => {

@@ -16,6 +16,15 @@ export const environmentSchema = browserEnvironment.extend({
   browsers: z.array(browserEnvironment).min(2).max(browserNames.length).optional()
 })
 
+export const rendererManifest = z.object({
+  digest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  rendererId: z
+    .string()
+    .min(1)
+    .refine((value) => value !== "unknown"),
+  environment: environmentSchema
+})
+
 export const failureReasonSchema = z.enum(["missing", "render", "play", "timeout", "browser"])
 
 export const baselineEntrySchema = z.object({

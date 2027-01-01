@@ -1,7 +1,7 @@
 import { PNG } from "pngjs"
 import { describe, expect, it, onTestFinished } from "vite-plus/test"
 import { createComparisonPool } from "./comparisonPool.ts"
-import { compareImages, isEmptyBeyond } from "./imageComparison.ts"
+import { compareImages, isEmptyBeyond, measureImages } from "./imageComparison.ts"
 
 function createImage(width: number, height: number, options: { dots?: number; compression?: number } = {}): Uint8Array {
   const image = new PNG({ width, height })
@@ -16,6 +16,18 @@ function createImage(width: number, height: number, options: { dots?: number; co
 
 it("treats files with the same pixels as the same image", () => {
   expect(compareImages(createImage(8, 8), createImage(8, 8, { compression: 0 }))).toEqual({ status: "same" })
+})
+
+it("measures changes without encoding the CLI picture and keeps exact masks when the display groups them", async () => {
+  const before = createImage(32, 32)
+  const after = createImage(32, 32, { dots: 5 })
+  const mask = Array.from({ length: 101 }, () => [0, 0, 1, 1] as const)
+  const measured = await measureImages(before, after, mask)
+  const rendered = compareImages(before, after, mask)
+  expect(measured).toMatchObject({ status: "different", ignoredAreas: mask })
+  expect(measured).not.toHaveProperty("diffPng")
+  expect(rendered).toMatchObject(measured)
+  expect(rendered).toHaveProperty("diffPng")
 })
 
 it("counts each pixel that changed", () => {

@@ -1,4 +1,5 @@
-import type { BlobStore } from "./blobStore.ts"
+import type { CaptureEnvironment } from "./baselines.ts"
+import type { ImageStore } from "./blobStore.ts"
 import type { BrowserName } from "./captureRunner.ts"
 
 /**
@@ -6,11 +7,19 @@ import type { BrowserName } from "./captureRunner.ts"
  * the program that each run brings along, so a farm works with every version of Refracto.
  */
 export interface CaptureFarm {
+  /** Measured by a trusted image build, scoped to the deployed digest. */
+  renderer?(this: void): Promise<RendererManifest | null>
   name: string
   /** Where its machines find approved pictures, and save new ones. */
-  images: Required<BlobStore>
+  images: ImageStore
   /** Opens a session. Machines start once the farm has the program and the main Storybook package. */
   open(request: FarmRequest): Promise<FarmSession>
+}
+
+export interface RendererManifest {
+  digest: string
+  rendererId: string
+  environment: CaptureEnvironment
 }
 
 export type BrowserCounts = Partial<Record<BrowserName, number>>

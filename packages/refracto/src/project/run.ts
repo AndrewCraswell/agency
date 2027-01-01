@@ -88,7 +88,10 @@ export async function run(names: readonly string[], flags: RunFlags, report: Rep
     accessibility: flags.accessibility && config.accessibility,
     accessibilityCacheDir: path.join(DATA_DIR, "cache", "accessibility"),
     runner: config.runner,
-    ...(farm && { farm: (counts) => startFarm(farm, config, Boolean(flags.onlyChanged || onlyStories), counts) }),
+    ...(farm && {
+      renderer: farm.renderer,
+      farm: (counts) => startFarm(farm, config, Boolean(flags.onlyChanged || onlyStories), counts)
+    }),
     blobs,
     records: config.records,
     checks,

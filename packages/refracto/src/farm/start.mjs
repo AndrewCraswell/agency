@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url"
 import { zstdDecompressSync } from "node:zlib"
 
 /*
- * The only file of Refracto in a farm's image. It gets the program that the run brings along, and starts it.
+ * The farm image supplies the native WebP decoder. Each run brings its own comparison and capture program.
  */
 
 const { REFRACTO_FARM: address = "http://farm.refracto", REFRACTO_PROGRAM: name } = process.env

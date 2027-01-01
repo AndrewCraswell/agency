@@ -60,6 +60,7 @@ export type FarmCrewOptions = Pick<
   "accessibility" | "buildDir" | "modes" | "projectDir" | "stabilizers" | "timeoutMs"
 > & {
   captures: readonly StoryIdentity[]
+  activeOnly?: boolean
   /** Says what the farm has now. Work that keeps this program busy can wait for that. */
   onSent?(this: void, what: SentToFarm): void
 }
@@ -89,7 +90,7 @@ export async function openFarmCrew(
 
   const counts: BrowserCounts = {}
 
-  for (const browser of selectedBrowsers(modes)) {
+  for (const browser of options.activeOnly ? [] : selectedBrowsers(modes)) {
     counts[browser] = 0
   }
 

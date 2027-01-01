@@ -1,11 +1,12 @@
 import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { projectObjects } from "@better-apps/refracto/adapters/projectObjects"
+import { projectFiles, projectObjects } from "@better-apps/refracto/adapters/projectObjects"
 import type { ObjectStore } from "@better-apps/refracto/contracts/objectStore"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { memoryBucket } from "./fixtures/memoryBucket.ts"
 import { r2Binding } from "./r2Binding.ts"
+import { ASSETS, manifestKey, pruneAssets, readAsset } from "./storybookManifest.ts"
 import { storybooksIn } from "./storybooksIn.ts"
 import { storybookSite } from "./storybookSite.ts"
 
@@ -67,7 +68,8 @@ it("leaves out links, because they could point to any file on the computer that 
   const objects = r2Binding(memoryBucket())
   await storybooksIn(objects).save(RUN, directory)
 
-  expect((await objects.list("", 10)).map(({ key }) => key)).toEqual([`storybooks/${RUN}/index.html`])
+  expect(await readAsset(objects, RUN, "linked/secret.txt")).toBeNull()
+  expect(await objects.list(ASSETS, 10)).toHaveLength(1)
 })
 
 it("leaves out Storybook's list of the project's source files", async () => {
@@ -79,7 +81,67 @@ it("leaves out Storybook's list of the project's source files", async () => {
   const objects = r2Binding(memoryBucket())
   await storybooksIn(objects).save(RUN, directory)
 
-  expect((await objects.list("", 10)).map(({ key }) => key)).toEqual([`storybooks/${RUN}/index.html`])
+  expect(await readAsset(objects, RUN, "preview-stats.json")).toBeNull()
+  expect(await objects.list(ASSETS, 10)).toHaveLength(1)
+})
+
+it("publishes only distinct new bytes, restores missing assets and protects other previews during cleanup", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
+  onTestFinished(() => rm(directory, { recursive: true }))
+  const objects = r2Binding(memoryBucket())
+  const write = vi.spyOn(objects, "write")
+  const site = storybooksIn(objects)
+  await writeFile(path.join(directory, "index.html"), "one")
+  await writeFile(path.join(directory, "file.js"), "shared")
+  await writeFile(path.join(directory, "copy.js"), "shared")
+  await site.save(RUN, directory, 1)
+  expect(write.mock.calls.filter(([key]) => key.startsWith(ASSETS))).toHaveLength(2)
+  write.mockClear()
+  await site.save(OTHER_RUN, directory, 2)
+  expect(write.mock.calls.map(([key]) => key)).toEqual([manifestKey(OTHER_RUN), `published-storybooks/2/${OTHER_RUN}`])
+  await writeFile(path.join(directory, "index.html"), "two")
+  const next = "2026-01-09T12-00-00-000Z"
+  await site.save(next, directory, 1)
+  expect(await readAsset(objects, RUN, "file.js")).toBeNull()
+  expect(await objects.list(ASSETS, 10)).toHaveLength(3)
+  await pruneAssets(objects, async () => true)
+  expect(await objects.list(ASSETS, 10)).toHaveLength(3)
+  await objects.delete([manifestKey(OTHER_RUN)])
+  await pruneAssets(objects, async () => false)
+  expect(await objects.list(ASSETS, 10)).toHaveLength(3)
+  await pruneAssets(objects, async () => true)
+  expect(await objects.list(ASSETS, 10)).toHaveLength(2)
+  expect(new TextDecoder().decode((await readAsset(objects, next, "copy.js"))?.bytes)).toBe("shared")
+  await objects.delete((await objects.list(ASSETS, 10)).map(({ key }) => key))
+  await site.save("new", directory)
+  expect(await objects.list(ASSETS, 10)).toHaveLength(2)
+})
+
+it("keeps one complete deployment per PR even after failed and out-of-order uploads", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "refracto-"))
+  onTestFinished(() => rm(directory, { recursive: true }))
+  const objects = projectFiles(r2Binding(memoryBucket()), SHOP)
+  const site = storybooksIn(objects)
+  await writeFile(path.join(directory, "index.html"), "ready")
+  await writeFile(path.join(directory, "asset.js"), "export {}")
+  await site.save("run-2", directory, 7)
+  await site.save("run-3", directory, 8)
+
+  const broken = storybooksIn({
+    ...objects,
+    write: async () => {
+      throw new Error("Stopped")
+    }
+  })
+
+  await expect(broken.save("run-4", directory, 7)).rejects.toThrow("Stopped")
+  expect(await site.has("run-2")).toBe(true)
+  await site.save("run-10", directory, 7)
+  expect(await site.save("run-9", directory, 7)).toBe("superseded")
+  expect(await objects.list("storybooks/run-2/", 10)).toEqual([])
+  expect(await objects.list("storybooks/run-9/", 10)).toEqual([])
+  expect(await site.has("run-10")).toBe(true)
+  expect(await site.has("run-3")).toBe(true)
 })
 
 it("has no Storybook when only a part of it arrived", async () => {
@@ -96,7 +158,7 @@ it("has no Storybook when only a part of it arrived", async () => {
   const failing: ObjectStore = {
     ...objects,
     write: (name, ...rest) =>
-      name.endsWith("broken.js") ? Promise.reject(new Error("R2 is busy.")) : objects.write(name, ...rest)
+      name.startsWith(ASSETS) ? Promise.reject(new Error("R2 is busy.")) : objects.write(name, ...rest)
   }
 
   await expect(publish(failing)).rejects.toThrow("R2 is busy.")

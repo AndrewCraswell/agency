@@ -30,7 +30,10 @@ export const NewProject: Story = {}
 
 export const LongNames: Story = { parameters: { source: withLongNames } }
 
+const storybookStep = { url: "/projects/new?step=storybook" }
+
 export const ForItsTeams: Story = {
+  parameters: storybookStep,
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("combobox", { name: "Teams" }))
     await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Booking" }))
@@ -41,6 +44,7 @@ export const ForItsTeams: Story = {
 }
 
 export const ChoosingTeams: Story = {
+  parameters: storybookStep,
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("combobox", { name: "Teams" }))
     await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Booking" }))
@@ -77,7 +81,7 @@ export const NoStorybook: Story = { parameters: { url: "/projects/new?repository
 export const NoWriteAccess: Story = { parameters: { url: "/projects/new?repository=contoso/mobile-app" } }
 
 export const AlreadyAProject: Story = {
-  parameters: { url: "/projects/new?repository=contoso/brand-assets" },
+  parameters: { url: "/projects/new?repository=contoso/brand-assets&step=storybook" },
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Create project" }))
     await expect(await canvas.findByText("contoso/brand-assets is already a project")).toBeVisible()

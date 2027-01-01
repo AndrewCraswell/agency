@@ -173,7 +173,7 @@ it("links to the Storybook while pictures are taken, and then to the review, in 
   await expect.poll(() => comments[0]?.body).toContain("Taking pictures")
 
   expect(comments[0]?.body).toContain(`${DASHBOARD}/storybooks/${ID}/`)
-  expect(save).toHaveBeenCalledWith(ID, ".refracto/storybook")
+  expect(save).toHaveBeenCalledWith(ID, ".refracto/storybook", 7)
   await expect
     .poll(() => statuses)
     .toEqual({ "Refracto dashboard": "pending, Taking pictures", "Refracto Storybook": "success, Ready" })

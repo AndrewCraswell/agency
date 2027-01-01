@@ -1,5 +1,7 @@
 import { crc32, deflateSync, inflateSync } from "node:zlib"
 import { PNG } from "pngjs"
+import { isWebp, readPictureSize } from "../pngSize.ts"
+import { decodeWebp } from "./webpDecoder.ts"
 
 export interface Picture {
   width: number
@@ -234,4 +236,38 @@ function createPart(name: string, content: Buffer): Buffer {
   part.writeUInt32BE(crc32(part.subarray(4, PART_START + content.length)), PART_START + content.length)
 
   return part
+}
+
+/** Stored baselines can be lossless WebP. Captures stay on the fast PNG path. */
+export async function readPicture(bytes: Uint8Array): Promise<Picture> {
+  if (!isWebp(bytes)) {
+    return readPng(bytes)
+  }
+
+  const size = readPictureSize(bytes)
+
+  if (!size) {
+    throw new Error("The baseline has an invalid lossless WebP header.")
+  }
+
+  const data = await decodeWebp(bytes)
+
+  if (data.length !== size.width * size.height * 4) {
+    throw new Error("The baseline has an unexpected number of pixels.")
+  }
+
+  return { ...size, data }
+}
+
+/** CLI exports are PNGs, regardless of the storage encoding. */
+export async function exportPng(bytes: Uint8Array | null): Promise<Uint8Array | null> {
+  if (!bytes || !isWebp(bytes)) {
+    return bytes
+  }
+
+  const { width, height, data } = await readPicture(bytes)
+  const image = new PNG({ width, height })
+  image.data = data
+
+  return PNG.sync.write(image)
 }

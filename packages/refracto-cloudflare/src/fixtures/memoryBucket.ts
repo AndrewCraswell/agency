@@ -18,7 +18,7 @@ export function memoryBucket(): R2Bucket {
         : null
     },
     async put(key, value, { onlyIf }) {
-      if (onlyIf && objects.get(key)?.etag !== onlyIf.etagMatches) {
+      if (onlyIf && ("etagMatches" in onlyIf ? objects.get(key)?.etag !== onlyIf.etagMatches : objects.has(key))) {
         return null
       }
 

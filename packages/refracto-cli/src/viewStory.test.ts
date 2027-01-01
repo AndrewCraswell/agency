@@ -29,8 +29,7 @@ function changedIn(mode: string, differentPixels: number): StoryResult {
           areas: [
             [0, 0, 5, 5],
             [10, 10, 50, 20]
-          ],
-          diffImage: "diff"
+          ]
         },
         unstable: false
       },

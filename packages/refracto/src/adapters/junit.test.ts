@@ -33,8 +33,7 @@ it.each([undefined, "7de85d5aa0c1"])(
               differentPixels: 12,
               totalPixels: 100,
               sizeChanged: false,
-              areas: [],
-              diffImage: "d"
+              areas: []
             },
             unstable: false
           },

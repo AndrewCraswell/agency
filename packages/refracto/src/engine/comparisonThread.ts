@@ -1,6 +1,6 @@
 import { parentPort } from "node:worker_threads"
 import type { Box } from "../contracts/runRecord.ts"
-import { compareImages, type ImageDifference } from "./imageComparison.ts"
+import { measureImages, type Measurement } from "./imageComparison.ts"
 
 export interface ComparisonRequest {
   before: Uint8Array
@@ -9,15 +9,15 @@ export interface ComparisonRequest {
   ignoredAreas: readonly Box[]
 }
 
-export type ComparisonReply = ImageDifference | { status: "failed"; message: string }
+export type ComparisonReply = Measurement | { status: "failed"; message: string }
 
-parentPort?.on("message", (request: ComparisonRequest) => {
-  parentPort?.postMessage(compareSafely(request))
+parentPort?.on("message", async (request: ComparisonRequest) => {
+  parentPort?.postMessage(await compareSafely(request))
 })
 
-function compareSafely({ before, after, ignoredAreas }: ComparisonRequest): ComparisonReply {
+async function compareSafely({ before, after, ignoredAreas }: ComparisonRequest): Promise<ComparisonReply> {
   try {
-    return compareImages(before, after, ignoredAreas)
+    return await measureImages(before, after, ignoredAreas)
   } catch (error) {
     return { status: "failed", message: error instanceof Error ? error.message : String(error) }
   }

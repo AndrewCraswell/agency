@@ -48,5 +48,5 @@ export function upgradedRun(): RunRecord {
 }
 
 function differentBy(differentPixels: number): ImageComparison {
-  return { status: "different", differentPixels, totalPixels: 100, sizeChanged: false, areas: [], diffImage: "diff" }
+  return { status: "different", differentPixels, totalPixels: 100, sizeChanged: false, areas: [] }
 }

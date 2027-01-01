@@ -13,9 +13,13 @@ import { contrast, createResult, createRun } from "@better-apps/refracto/fixture
 import { hashBytes } from "@better-apps/refracto/hash"
 import { briefRun } from "@better-apps/refracto/review/local/briefRun"
 import { sliceRun } from "@better-apps/refracto/slicedRun"
+import { PNG } from "pngjs"
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test"
 import { createRunProject } from "./fixtures/runProject.ts"
+import { testPng } from "./fixtures/testPng.ts"
 import { status, type StatusFlags } from "./status.ts"
+
+const imageBytes = (name: string) => (name === "before" || name === "after" ? testPng(name) : Buffer.from(name))
 
 const passed = { status: "checked", reused: false, strict: false, violations: [] } as const
 const accepted = { image: "accepted", violations: null } as const
@@ -25,7 +29,7 @@ const rejected = { image: "rejected", violations: null } as const
 async function readStatus(run: RunRecord, flags: StatusFlags = {}, images: readonly string[] = []) {
   const project = await createRunProject(run)
   const blobs = localFolder(path.join(project.directory, ".refracto", "images"))
-  await Promise.all(images.map((image) => writeBlob(blobs, Buffer.from(image))))
+  await Promise.all(images.map((image) => writeBlob(blobs, imageBytes(image))))
   const startFolder = process.cwd()
   process.chdir(project.directory)
   onTestFinished(() => process.chdir(startFolder))
@@ -44,7 +48,7 @@ async function readStatus(run: RunRecord, flags: StatusFlags = {}, images: reado
     code,
     // Colors depend on where the tests run.
     output: stripVTControlCharacters(output),
-    readPicture: (file: string) => readFile(path.join(project.directory, file), "utf8")
+    readPicture: (file: string) => readFile(path.join(project.directory, file))
   }
 }
 
@@ -70,7 +74,7 @@ function changed(
   hashes = { image: "new", baseline: "old" },
   accessibility: AccessibilityResult = passed
 ): Pick<StoryResult, "outcome"> {
-  const comparison = { differentPixels, totalPixels: 10_000, sizeChanged: false, areas: [], diffImage: "diff" }
+  const comparison = { differentPixels, totalPixels: 10_000, sizeChanged: false, areas: [] }
 
   return captured(
     { status: "changed", ...hashes, comparison: { status: "different", ...comparison }, unstable: false },
@@ -223,7 +227,7 @@ Removed           map    dark
 
 describe("for scripts", () => {
   const folder = ".refracto/runs/run-1/images"
-  const hashOf = (image: string) => hashBytes(Buffer.from(image))
+  const hashOf = (image: string) => hashBytes(imageBytes(image))
   const hashes = { image: hashOf("after"), baseline: hashOf("before") }
 
   const different = {
@@ -231,8 +235,7 @@ describe("for scripts", () => {
     differentPixels: 643,
     totalPixels: 10_000,
     sizeChanged: true,
-    areas: [[8, 16, 100, 40]],
-    diffImage: hashOf("difference")
+    areas: [[8, 16, 100, 40]]
   } as const
 
   /** What says whether the result is still about the code as it is now. */
@@ -253,7 +256,8 @@ describe("for scripts", () => {
 
     const pictures = (name: string) => ({
       before: `${folder}/${name}/before.png`,
-      after: `${folder}/${name}/after.png`
+      after: `${folder}/${name}/after.png`,
+      ...(name.startsWith("wide/") && { difference: `${folder}/${name}/difference.png` })
     })
 
     const all = {
@@ -271,8 +275,7 @@ describe("for scripts", () => {
       status: ["changed"],
       error: null,
       sizeChanged: false,
-      areas: [],
-      difference: null
+      areas: []
     }
 
     const dialog = { ...all, ...notCompared, id: "dialog", mode: "light", status: ["failed"], error: "No button." }
@@ -289,9 +292,9 @@ describe("for scripts", () => {
         { ...wide, mode: "light", share: 0.0001, ...pictures("wide/light") }
       ]
     })
-    expect(await readPicture(`${folder}/wide/dark/before.png`)).toBe("before")
-    expect(await readPicture(`${folder}/wide/dark/after.png`)).toBe("after")
-    expect(await readPicture(`${folder}/dialog/light/after.png`)).toBe("failure")
+    expect(await readPicture(`${folder}/wide/dark/before.png`)).toEqual(imageBytes("before"))
+    expect(await readPicture(`${folder}/wide/dark/after.png`)).toEqual(imageBytes("after"))
+    expect(await readPicture(`${folder}/dialog/light/after.png`)).toEqual(imageBytes("failure"))
     expect(code).toBe(1)
   })
 
@@ -308,7 +311,7 @@ describe("for scripts", () => {
       story("added", { ...isNew, file: null })
     ])
 
-    const { report, readPicture } = await readJson(run, ["before", "after", "difference"])
+    const { report, readPicture } = await readJson(run, ["before", "after"])
     const measured = { share: 0.0643, sizeChanged: true, areas: [[8, 16, 100, 40]] }
 
     expect(report).toMatchObject({
@@ -318,7 +321,8 @@ describe("for scripts", () => {
         { id: "upgraded", ...measured, difference: `${folder}/upgraded/light/difference.png` }
       ]
     })
-    expect(await readPicture(`${folder}/upgraded/light/difference.png`)).toBe("difference")
+    const diff = PNG.sync.read(await readPicture(`${folder}/upgraded/light/difference.png`))
+    expect([...diff.data.subarray(0, 4)]).toEqual([255, 0, 0, 255])
   })
 
   it("says why a story failed without the colors of the message", async () => {
@@ -465,7 +469,7 @@ describe("for scripts", () => {
         { id: "card", status: [], share: 0, sizeChanged: false, areas: [], after: picture, difference: null }
       ]
     })
-    expect(await readPicture(picture)).toBe("card")
+    expect(await readPicture(picture)).toEqual(imageBytes("card"))
     expect(code).toBe(1)
 
     const passing = await readStatus({ ...run, results: [unchanged] })

@@ -99,12 +99,13 @@ describe("answering the review app", () => {
   })
 
   it("sends the small copy of a picture, or the picture itself when there is none", async () => {
+    const baseline = new TextEncoder().encode("RIFF....WEBP")
     const picture = new Uint8Array([1])
     const preview = new Uint8Array([2])
 
     const source = {
       ...createDemoSource(),
-      readPicture: async () => picture,
+      readPicture: async (id: string) => (id === "baseline" ? baseline : picture),
       readPreview: async (id: string) => (id === "wide" ? preview : null)
     }
 
@@ -116,6 +117,7 @@ describe("answering the review app", () => {
 
     expect(await load("wide")).toEqual(["image/webp", preview])
     expect(await load("old")).toEqual(["image/png", picture])
+    expect(await load("baseline")).toEqual(["image/webp", baseline])
   })
 
   it("names the feature when something isn’t built yet", async () => {

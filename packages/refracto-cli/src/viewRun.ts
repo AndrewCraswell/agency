@@ -2,7 +2,6 @@ import { stripVTControlCharacters } from "node:util"
 import type { BlobStore } from "@better-apps/refracto/contracts/blobStore"
 import type { ReviewReason } from "@better-apps/refracto/contracts/reporter"
 import type { RunRecord, StoryResult } from "@better-apps/refracto/contracts/runRecord"
-import { readBlob } from "@better-apps/refracto/engine/blobs"
 import {
   hasKnownFailure,
   hasNewViolations,
@@ -11,7 +10,7 @@ import {
   needsReview,
   type ReviewPart
 } from "@better-apps/refracto/engine/gate"
-import { readPng } from "@better-apps/refracto/engine/pngFiles"
+import { readPicture as decodePicture } from "@better-apps/refracto/engine/pngFiles"
 import { plural } from "@better-apps/refracto/plural"
 import { findComparison } from "@better-apps/refracto/review/local/describeChanges"
 import { findLooks } from "@better-apps/refracto/review/local/findPictures"
@@ -79,9 +78,9 @@ export async function addPictures(
 export async function readPicture(result: StoryResult, blobs: BlobStore): Promise<Pixels | null> {
   const { before, after } = findLooks(result)
   const look = after ?? before
-  const bytes = look && (await readBlob(blobs, look.image))
+  const bytes = look && (await blobs.read(look.image))
 
-  return bytes && readPng(bytes)
+  return bytes && decodePicture(bytes)
 }
 
 export function describeOrigin({ title, project, branch, author, startedAt }: RunRecord, now: Date): RunOrigin {
