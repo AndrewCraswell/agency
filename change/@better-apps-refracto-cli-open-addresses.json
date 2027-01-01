@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "On Windows, `refracto connect` and `refracto notifications open` open the page instead of the Documents folder. Only web addresses open in the browser.",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

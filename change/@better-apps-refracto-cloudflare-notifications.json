@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Notify people about mentions, answers, resolved comments, and reviews through Novu.",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

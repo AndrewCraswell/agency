@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Connect someone’s GitHub account to their terminal. The database needs a new migration.",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Show the name that each mode has in the config, instead of its theme.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

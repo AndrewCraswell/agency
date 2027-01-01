@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Get the pictures of a pull request from GitHub with `refracto status --run <number>`. A run now saves the approved picture of each story that needs a review with its results.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

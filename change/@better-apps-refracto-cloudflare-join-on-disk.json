@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Take in runs that are saved in slices.",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

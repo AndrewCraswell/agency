@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "First release: every computer captures in the same Linux image.",
-  "packageName": "@better-apps/refracto-container",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

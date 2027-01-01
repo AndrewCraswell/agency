@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Give stories the same made-up names and numbers every time when their library starts from the time at which it loads.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

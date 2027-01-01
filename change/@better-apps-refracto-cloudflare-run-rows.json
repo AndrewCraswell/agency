@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Open the list of runs, and search in it, without reading the results of each run. It needs a new table, from migration 0009.",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

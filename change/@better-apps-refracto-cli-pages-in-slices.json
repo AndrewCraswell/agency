@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "A decision in the terminal works with runs that come in slices",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Ignore differences in color that are too small to see.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

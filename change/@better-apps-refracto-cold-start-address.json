@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Free the address of a farm machine's warm-up when the machine can't use it, so that the Storybook of this run can have the same one.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

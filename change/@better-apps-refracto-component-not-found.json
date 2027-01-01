@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add the error code componentNotFound for the command line.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

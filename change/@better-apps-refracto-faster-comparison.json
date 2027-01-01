@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Compare pictures about three times as fast, and take less time to find the stories that can have changed.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

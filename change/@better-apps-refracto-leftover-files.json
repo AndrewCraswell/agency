@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Leave out unaffected stories in more webpack and Rspack builds that have files which nothing loads.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

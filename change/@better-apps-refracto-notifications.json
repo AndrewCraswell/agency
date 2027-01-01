@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "List notifications behind a bell at the top right, instead of an inbox page.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

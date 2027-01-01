@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Use the farm again right after GitHub didn't answer, instead of failing for four minutes. Without a key, the error on your own computer now only asks for the key.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

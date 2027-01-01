@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Leave out unchanged stories that load files from other websites through a service worker, such as the one of Mock Service Worker.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

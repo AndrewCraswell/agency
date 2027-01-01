@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "A run tells the command line which project it is about, how many stories and modes it has, and each story as soon as it is captured.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

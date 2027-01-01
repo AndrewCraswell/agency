@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Keep capture traces and cached stories on disk for large runs. Send farm tasks in batches and use the same Refracto version on all machines in a CI run",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

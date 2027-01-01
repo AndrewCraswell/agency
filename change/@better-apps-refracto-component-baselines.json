@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Approved pictures have a file for each component, so approvals stay quick in large projects and rarely conflict. The old single file isn't read anymore.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

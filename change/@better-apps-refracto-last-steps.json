@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Show what is left to set up after the first pictures are approved, until the check is required.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

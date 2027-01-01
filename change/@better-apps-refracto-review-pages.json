@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Show every story on the last page of large reviews and reopen screenshots when you undo ignoring their last accessibility issue.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

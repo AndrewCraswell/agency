@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Load interactive review questions on demand and keep only nearby pictures in memory",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

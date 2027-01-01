@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "A run says when a test was still running as its story ran out of time, so a test that passed before that counts as passed.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

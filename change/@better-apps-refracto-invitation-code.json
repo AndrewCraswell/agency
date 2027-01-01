@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Add the error code `invitationEnded`",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

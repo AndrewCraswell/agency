@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Capture fewer unchanged stories in projects with webpack.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

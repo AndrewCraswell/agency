@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Ignore accessibility issues in the terminal with `refracto ignore`, which needs a reason. `refracto reject` rejects them together with the images.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

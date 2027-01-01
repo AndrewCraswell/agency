@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Report a story whose page hangs after its picture was taken, instead of waiting for it forever.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

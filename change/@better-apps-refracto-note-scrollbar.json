@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Open runs and components in a new tab with a middle click, show every run's status in the same way, and show no scrollbar below the note of a review.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

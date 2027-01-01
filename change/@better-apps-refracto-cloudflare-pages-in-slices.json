@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "The dashboard reads runs in slices for its pages and for the rows in its database",
-  "packageName": "@better-apps/refracto-cloudflare",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

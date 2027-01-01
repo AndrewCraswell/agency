@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Open every project from the Projects page, and show who is signed in there.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

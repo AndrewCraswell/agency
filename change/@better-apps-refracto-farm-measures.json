@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Capture any project on a farm in time: it measures how the project and the cloud behave instead of using fixed numbers.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

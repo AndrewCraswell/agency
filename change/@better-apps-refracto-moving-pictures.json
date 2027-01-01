@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Wait for charts, counters, and timers of up to one second, and hold moving images still.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

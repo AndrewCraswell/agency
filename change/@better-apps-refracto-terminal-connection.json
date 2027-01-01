@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Show a page that connects someone’s GitHub account to their terminal.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

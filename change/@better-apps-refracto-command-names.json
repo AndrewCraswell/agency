@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Find every command with `refracto`, approve with `refracto approve`, and use every command from a script or an agent with `--json`. Commands for workflows are in `refracto ci`.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

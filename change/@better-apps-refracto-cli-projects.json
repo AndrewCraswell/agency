@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add `refracto projects`, which lists, creates, sets up, changes, and deletes projects",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

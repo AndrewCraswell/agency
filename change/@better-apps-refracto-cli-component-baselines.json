@@ -1,7 +1,0 @@
-{
-  "type": "none",
-  "comment": "Keep the package's own approved pictures in a file for each component.",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "none"
-}

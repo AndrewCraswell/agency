@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Stop asking for a review once a pull request is merged or closed, leave replaced runs out of the list, and show pictures for runs without changes.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Read, write, answer, and resolve comments with `refracto comments`, and let guests find people with `refracto people --find`.",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

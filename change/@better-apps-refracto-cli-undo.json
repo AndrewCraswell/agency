@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add `refracto approve --undo` to take a review back",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

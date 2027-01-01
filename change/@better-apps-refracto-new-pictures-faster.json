@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Keep to the time limit on a farm when most pictures are new. Machines capture more stories at once while they wait for each to settle.",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

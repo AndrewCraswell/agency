@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Opens the list of commands with the logo, in terminals that can show it.",
-  "packageName": "@better-apps/refracto-cli",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}

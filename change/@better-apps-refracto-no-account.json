@@ -1,7 +1,0 @@
-{
-  "type": "patch",
-  "comment": "Say that someone needs an invitation when they sign in without an account and nobody can make one by themselves",
-  "packageName": "@better-apps/refracto",
-  "email": "email not defined",
-  "dependentChangeType": "patch"
-}
