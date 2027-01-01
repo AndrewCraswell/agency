@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { refreshAnalytics } from "../src/adapters/server/analytics.server.ts"
-import { readSample } from "../src/adapters/server/sampleAnalytics.server.ts"
-import { seedAnalytics } from "../src/adapters/server/sampleAnalytics.server.ts"
+import { readSample, seedAnalytics } from "../src/adapters/server/sampleAnalytics.server.ts"
+import { demoSeed } from "../src/adapters/server/seed.server.ts"
+import { workspaceQueries } from "../src/application/workspaceQueries.ts"
 import { coverage, measurements, freshness, observationFile } from "../src/domain/analytics.ts"
 import { applyAnalytics } from "../src/domain/measurements.ts"
 import { emptyOrganization, organizationSchema } from "../src/domain/model.ts"
@@ -105,9 +106,26 @@ await test("rejects conflicting observations, unrelated posts, invalid days and 
   assert.ok(applyAnalytics(w, file([row]), now, readSample).error)
 })
 
+await test("new samples have report data at the start of a month without future publications", () => {
+  for (const start of ["2027-01-01T00:00", "2027-02-01T00:01", "2028-03-01T07:00"]) {
+    for (const agency of [false, true]) {
+      const sample = demoSeed(agency, new Date(start))
+
+      for (const { id } of sample.workspaces) {
+        const { reportMetrics, posts } = workspaceQueries(sample, id)
+        assert.ok(reportMetrics.length > 0, start)
+        assert.ok(
+          posts.filter((post) => post.status === "Published").every((post) => post.date <= start),
+          start
+        )
+      }
+    }
+  }
+})
+
 await test("sample refresh restores missing rows, skips later user-created posts and leaves file results intact", () => {
   const { w, row } = fixture()
-  seedAnalytics(w, new Map())
+  seedAnalytics(w, new Map(), now)
   const imported = applyAnalytics(w, file([row]), now, readSample).document
   const userPost = { ...w.posts[0], id: "another" }
   imported.posts.push(userPost)

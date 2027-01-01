@@ -29,7 +29,7 @@ const archive = z.array(
 )
 
 // Capture the demo source identities once. Refresh never invents results for a post added by a user.
-export function seedAnalytics(organization: Organization, highlights: Map<Post, Highlight[]>) {
+export function seedAnalytics(organization: Organization, highlights: Map<Post, Highlight[]>, now: Date) {
   const source: z.infer<typeof archive> = []
 
   for (const [index, p] of organization.posts.entries()) {
@@ -60,7 +60,6 @@ export function seedAnalytics(organization: Organization, highlights: Map<Post, 
   }
 
   organization.preferences.sampleAnalytics = JSON.stringify(source)
-  const now = new Date()
   organization.metrics = readSample(organization, now).map((row) => ({
     ...row,
     id: crypto.randomUUID(),

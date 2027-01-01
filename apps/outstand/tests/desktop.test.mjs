@@ -1231,6 +1231,13 @@ await test("the article tab filters the calendar and bulk review only submits vi
   await search.fill("New summer hours")
   assert.equal(await button(p, "Send selected drafts for review").count(), 0)
   await search.fill("A slower way to brew")
+  // The dated WordPress copy is also visible when Sunday falls in the month on screen.
+  const dated = p.getByRole("checkbox", { name: /^Select A slower way to brew .*WordPress/ })
+
+  if (await dated.count()) {
+    await dated.uncheck()
+  }
+
   const target = before.posts.find((post) => post.title === "A slower way to brew" && !post.date)
   assert.equal(target.status, "Draft")
   const save = p.waitForResponse((r) => r.url().includes("/api/organizations/") && r.request().method() === "PATCH")

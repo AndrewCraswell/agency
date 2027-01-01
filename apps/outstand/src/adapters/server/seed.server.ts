@@ -42,7 +42,7 @@ const catalog = new Map(
   })
 )
 
-export function demoSeed(agency = false) {
+export function demoSeed(agency = false, now = new Date()) {
   const w = emptyOrganization("Maya Reyes")
   w.name = "Bloom Agency"
   w.preferences.plan = "Pro"
@@ -139,7 +139,9 @@ export function demoSeed(agency = false) {
     "Our Guji natural just landed. Think blueberry, jasmine and the last bit of honey at the bottom of the jar. On the bar from Friday."
   ]
   northwind.colors = ["#38241a", "#b56846", "#f4dcbf", "#788664", "#faf4ec", "#272320"]
-  const week = monday(new Date())
+  const week = monday(now)
+  const monthStart = localDate(new Date(now.getFullYear(), now.getMonth(), 1))
+  const currentMinute = localDate(now) + "T" + now.toTimeString().slice(0, 5)
 
   function add(
     workspaceIndex: number,
@@ -157,6 +159,19 @@ export function demoSeed(agency = false) {
     const preferred = workspaceIndex === 0 && day === 4 ? "15:00" : hours[workspaceIndex]
     const time = at ?? (day === 2 ? "09:00" : preferred)
     p.date = localDate(plusDays(week, day)) + "T" + time
+
+    // Each client's published example for this week supplies the current report,
+    // even when Monday fell in the previous month or its usual slot is still ahead.
+    if (status === "Published" && day >= 0) {
+      if (p.date < monthStart) {
+        p.date = monthStart + "T" + time
+      }
+
+      if (p.date > currentMinute) {
+        p.date = currentMinute
+      }
+    }
+
     p.status = status
 
     if (photo >= 0) {
@@ -363,7 +378,6 @@ export function demoSeed(agency = false) {
     "13:30"
   )
 
-  const now = new Date()
   w.preferences.sampleDirectory = JSON.stringify(
     sampleDirectory.parse([
       {
@@ -726,7 +740,7 @@ export function demoSeed(agency = false) {
     addAgencyHistory(w, now, highlights)
   }
 
-  seedAnalytics(w, highlights)
+  seedAnalytics(w, highlights, now)
 
   const notices: [number, string, string, string, string, string][] = [
     [0, "Facebook disconnected. Check the next post.", "Reconnect", "11.01", "38 min ago", "Accounts"],
